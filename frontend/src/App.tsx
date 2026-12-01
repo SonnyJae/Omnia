@@ -24,7 +24,7 @@ export default function App() {
   }, [])
 
   return (
-    <div className="app">
+    <div className={`app ${tab === 'schedule' ? 'wide' : ''}`}>
       <header className="app-header">
         <h1>Omnia</h1>
         <nav className="tabs">

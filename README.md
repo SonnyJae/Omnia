@@ -33,6 +33,22 @@ npm run dev
 
 IntelliJ에서는 `backend/build.gradle`을 열어 Gradle 프로젝트로 import한 뒤 `OmniaApplication`을 실행하면 됩니다.
 
+### PWA (홈 화면 설치) 확인
+
+서비스 워커는 개발 서버(`npm run dev`)에서는 등록하지 않습니다(캐시 때문에 수정 사항이 안 보이는 문제 방지).
+빌드 결과물로 확인합니다.
+
+```bash
+cd frontend
+npm run build
+npm run preview          # http://localhost:4173 (/api 프록시 동일)
+```
+
+- 데스크톱 Chrome/Edge: 주소창 오른쪽의 설치 아이콘 → 앱으로 설치
+- 서비스 워커·설치는 **HTTPS 또는 localhost** 에서만 동작합니다. 휴대폰에서 PC의 IP(`http://192.168.x.x`)로 접속하면 화면은 보이지만 설치는 되지 않으며, 실제 설치는 HTTPS 배포 후 가능합니다.
+- 앱 아이콘은 `npm run icons`(`scripts/gen-icons.mjs`)로 다시 생성합니다.
+- 서비스 워커(`public/sw.js`)는 앱 화면만 캐시하고 `/api` 응답은 캐시하지 않습니다. 캐시 방식을 바꾸면 파일 안의 `VERSION`을 올립니다.
+
 ## API (Todo)
 
 | Method | URL | 설명 |
@@ -69,6 +85,6 @@ IntelliJ에서는 `backend/build.gradle`을 열어 Gradle 프로젝트로 import
 - [x] 1. 프로젝트 세팅 (모노레포, DB, 백엔드/프론트 뼈대)
 - [x] 2. Todo CRUD + 메모
 - [x] 3. 일정 CRUD + 메모, 캘린더 뷰
-- [ ] 4. 반응형 다듬기 + PWA (모바일 홈 화면 설치)
+- [x] 4. 반응형 다듬기 + PWA (모바일 홈 화면 설치)
 - [ ] 5. 로그인
 - [ ] 6. 오프라인 저장(IndexedDB) + 동기화, JSON 내보내기/불러오기

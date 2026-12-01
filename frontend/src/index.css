@@ -9,9 +9,20 @@
   --high: #e05a47;
   --medium: #e8b04a;
   --low: #8fb39f;
+  --sat: #4a7fc1;
+
+  /* 노치·홈 인디케이터 영역 (viewport-fit=cover 와 함께 사용) */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+
+  color-scheme: light dark; /* 날짜 선택기 등 네이티브 입력도 다크 모드를 따르도록 */
   font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   color: var(--text);
   background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -22,14 +33,24 @@
     --muted: #8f8f8f;
     --border: #353535;
     --accent: #7fb69e;
+    --danger: #e57366;
+    --sat: #7aa7e0;
   }
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; }
+body {
+  margin: 0;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
 
-.app { max-width: 720px; margin: 0 auto; padding: 24px 16px 64px; }
-.app-header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 16px; }
+.app {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: calc(24px + var(--safe-top)) calc(16px + var(--safe-right)) calc(64px + var(--safe-bottom)) calc(16px + var(--safe-left));
+}
+.app-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .app-header h1 { margin: 0; font-size: 1.6rem; letter-spacing: -0.02em; }
 
 .muted { color: var(--muted); font-size: 0.9rem; }
@@ -42,10 +63,12 @@ input, select, textarea {
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 8px 10px;
+  min-width: 0;
 }
 textarea { width: 100%; resize: vertical; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-button { border: none; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+button { border: none; border-radius: 8px; padding: 8px 14px; cursor: pointer; touch-action: manipulation; }
 button.primary { background: var(--accent); color: #fff; }
 button.ghost { background: transparent; border: 1px solid var(--border); }
 button.small { padding: 4px 10px; font-size: 0.85rem; }
@@ -69,8 +92,8 @@ button.danger { color: var(--danger); }
 .todo-item.editing { padding: 0; border: none; }
 .todo-item.done .todo-title { text-decoration: line-through; color: var(--muted); }
 .todo-main { display: flex; align-items: center; gap: 10px; }
-.todo-main input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--accent); }
-.todo-title { flex: 1; cursor: default; word-break: break-word; }
+.todo-main input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--accent); flex-shrink: 0; }
+.todo-title { flex: 1; min-width: 0; cursor: default; word-break: break-word; }
 .memo-mark { margin-left: 6px; font-size: 0.85rem; cursor: pointer; }
 
 .priority { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
@@ -78,7 +101,7 @@ button.danger { color: var(--danger); }
 .p-medium { background: var(--medium); }
 .p-low { background: var(--low); }
 
-.badge { font-size: 0.8rem; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; }
+.badge { font-size: 0.8rem; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
 .badge.overdue { color: var(--danger); border-color: var(--danger); }
 
 .actions { display: flex; gap: 4px; }
@@ -102,7 +125,7 @@ button.danger { color: var(--danger); }
 /* 일정 폼 */
 .check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .check input { accent-color: var(--accent); width: 16px; height: 16px; }
-.field-label { width: 32px; color: var(--muted); font-size: 0.9rem; }
+.field-label { width: 32px; flex-shrink: 0; color: var(--muted); font-size: 0.9rem; }
 .time-label { font-size: 0.85rem; color: var(--accent); white-space: nowrap; min-width: 84px; font-variant-numeric: tabular-nums; }
 .memo-text { margin: 4px 0 0; white-space: pre-wrap; font-family: inherit; }
 
@@ -125,14 +148,12 @@ button.danger { color: var(--danger); }
   text-align: left;
   overflow: hidden;
 }
-.cal-day:hover { background: var(--bg); }
 .cal-day.outside { opacity: 0.4; }
-.cal-day.selected { border-color: var(--accent); }
-.cal-date { font-size: 0.85rem; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%; }
-.cal-day.today .cal-date { background: var(--accent); color: #fff; }
+.cal-day.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.cal-date { font-size: 0.85rem; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%; flex-shrink: 0; }
 .sun, .cal-day.sun .cal-date { color: var(--high); }
-.sat, .cal-day.sat .cal-date { color: #4a7fc1; }
-.cal-day.today .cal-date { color: #fff; }
+.sat, .cal-day.sat .cal-date { color: var(--sat); }
+.cal-day.today .cal-date { background: var(--accent); color: #fff; }
 .cal-chip {
   font-size: 0.72rem;
   line-height: 1.3;
@@ -149,13 +170,69 @@ button.danger { color: var(--danger); }
 
 .day-panel h2 { font-size: 1.1rem; margin: 0 0 8px; }
 
+/* 마우스가 있는 기기에서만 hover 효과 (터치 기기에서 hover 가 눌린 채 남는 문제 방지) */
+@media (hover: hover) {
+  .cal-day:hover { background: var(--bg); }
+  button.ghost:hover { background: var(--bg); }
+  button.primary:hover { filter: brightness(1.08); }
+}
+
+/* 데스크톱: 일정 탭은 캘린더 | 선택한 날 2단 배치 */
+@media (min-width: 1024px) {
+  .app.wide { max-width: 1120px; }
+  .schedule-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(320px, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+  .schedule-layout .calendar { margin-bottom: 0; }
+  .schedule-layout .cal-day { min-height: 104px; }
+  .schedule-layout .day-panel { position: sticky; top: calc(16px + var(--safe-top)); }
+}
+
 /* 모바일 */
 @media (max-width: 520px) {
-  .app { padding: 16px 12px 48px; }
+  .app {
+    /* 하단 탭 바 높이만큼 여백 */
+    padding: calc(16px + var(--safe-top)) calc(12px + var(--safe-right)) calc(88px + var(--safe-bottom)) calc(12px + var(--safe-left));
+  }
+  .app-header h1 { font-size: 1.4rem; }
+
+  /* iOS 는 16px 미만 입력창에 포커스하면 화면을 확대하므로 16px 로 */
+  input, select, textarea { font-size: 16px; }
+
+  /* 터치 영역 확보 (최소 40px) */
+  button { min-height: 40px; }
+  button.small { min-height: 36px; padding: 6px 12px; }
+
+  /* 탭 → 하단 고정 바 */
+  .tabs {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    border-radius: 0;
+    border-width: 1px 0 0;
+    gap: 8px;
+    padding: 8px calc(12px + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(12px + var(--safe-left));
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    backdrop-filter: blur(8px);
+  }
+  .tab { flex: 1; padding: 10px; font-weight: 600; }
+
   .todo-main { flex-wrap: wrap; }
   .actions { width: 100%; justify-content: flex-end; }
+  .memo { margin-left: 0; }
+
+  /* 일정 폼: 날짜·시간 입력이 남은 너비를 나눠 쓰도록 */
+  .form-row input[type='date'], .form-row input[type='time'] { flex: 1; }
+
   /* 좁은 화면: 칸 안 제목 대신 점으로 표시 */
-  .cal-day { min-height: 48px; align-items: center; }
+  .calendar { padding: 8px; }
+  .cal-grid { gap: 0; }
+  .cal-day { min-height: 48px; align-items: center; padding: 4px 0; }
   .cal-chip, .cal-more { display: none; }
   .cal-dot { display: block; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
 }

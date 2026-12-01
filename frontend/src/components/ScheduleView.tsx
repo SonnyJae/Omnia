@@ -51,7 +51,7 @@ export default function ScheduleView({ run }: Props) {
   const daySchedules = schedules.filter((s) => covers(s, selected))
 
   return (
-    <>
+    <div className="schedule-layout">
       <section className="calendar">
         <div className="cal-header">
           <button className="ghost small" onClick={() => moveMonth(-1)} aria-label="이전 달">‹</button>
@@ -112,6 +112,6 @@ export default function ScheduleView({ run }: Props) {
           </ul>
         )}
       </section>
-    </>
+    </div>
   )
 }

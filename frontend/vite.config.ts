@@ -10,4 +10,10 @@ export default defineConfig({
       '/api': 'http://localhost:8080',
     },
   },
+  // npm run preview (빌드 결과물 + 서비스 워커 확인용)에서도 같은 프록시 사용
+  preview: {
+    proxy: {
+      '/api': 'http://localhost:8080',
+    },
+  },
 })
