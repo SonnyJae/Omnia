@@ -1,0 +1,51 @@
+# 안드로이드 설치 파일(APK)을 빌드한다. 서버 없이 기기 안 저장(로컬 전용)으로 동작.
+# 결과: Actions 실행 화면 아래 Artifacts 의 'omnia-android' (zip 안에 APK)
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/android.yml'
+  pull_request:
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24   # Capacitor 9 CLI 요구사항
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      # 모바일 빌드(.env.mobile) → android 프로젝트에 복사
+      - run: npm run android:sync
+      - name: Gradle assembleDebug
+        working-directory: frontend/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+      - name: APK 이름 정리
+        run: |
+          mkdir -p ../apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk ../apk/Omnia-${{ github.run_number }}.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: omnia-android
+          path: apk/*.apk
+          retention-days: 30

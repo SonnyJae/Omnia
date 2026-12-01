@@ -1,7 +1,10 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import { importFromFile, importMessage } from '../lib/backup'
 import type { Go } from '../lib/nav'
-import { isDesktop } from '../lib/platform'
+import { isNative, isStandalone } from '../lib/platform'
+
+// 안드로이드 파일 선택기는 .json 을 다른 형식으로 인식해 회색 처리하는 경우가 있어 앱에서는 거르지 않음
+const jsonAccept = isNative ? undefined : 'application/json,.json'
 
 interface Props {
   run: (fn: () => Promise<void>) => Promise<void>
@@ -29,12 +32,12 @@ export default function WelcomeCard({ run, go, onDismiss }: Props) {
       </p>
       <div className="welcome-actions">
         <button className="primary" onClick={() => fileInput.current?.click()}>📂 백업 파일로 시작하기</button>
-        {isDesktop && (
+        {isStandalone && (
           <button className="ghost" onClick={() => go({ tab: 'settings' })}>🔗 동기화 서버 연결하기</button>
         )}
         <button className="ghost" onClick={onDismiss}>빈 상태로 시작</button>
       </div>
-      <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={handleFile} />
+      <input ref={fileInput} type="file" accept={jsonAccept} hidden onChange={handleFile} />
       {message && <p className="notice">{message}</p>}
     </section>
   )
