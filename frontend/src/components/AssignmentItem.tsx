@@ -9,21 +9,23 @@ interface Props {
   assignment: Assignment
   requesters: string[]
   onStatus: (status: AssignmentStatus) => void
+  onToggleCheck: (index: number) => void
   onSave: (input: AssignmentInput) => Promise<void>
   onDelete: () => void
 }
 
 const priorityLabel = { HIGH: '높음', MEDIUM: '보통', LOW: '낮음' } as const
 
-export default function AssignmentItem({ assignment: a, requesters, onStatus, onSave, onDelete }: Props) {
+export default function AssignmentItem({ assignment: a, requesters, onStatus, onToggleCheck, onSave, onDelete }: Props) {
   const [editing, setEditing] = useState(false)
   const [open, setOpen] = useState(false)
   const done = a.status === 'DONE'
-  const hasDetail = Boolean(a.instructions || a.result)
+  const checkDone = a.checklist.filter((c) => c.done).length
+  const hasDetail = Boolean(a.instructions || a.result || a.checklist.length)
 
   if (editing) {
     return (
-      <li className="todo-item editing">
+      <li className="todo-item editing" data-item-id={a.id}>
         <AssignmentForm
           initial={a}
           requesters={requesters}
@@ -39,14 +41,23 @@ export default function AssignmentItem({ assignment: a, requesters, onStatus, on
   }
 
   return (
-    <li className={`todo-item assignment ${done ? 'done' : ''}`}>
+    <li className={`todo-item assignment ${done ? 'done' : ''}`} data-item-id={a.id}>
       <div className="todo-main">
         <StatusSelect status={a.status} onChange={onStatus} />
         <span className={`priority p-${a.priority.toLowerCase()}`} title={`우선순위 ${priorityLabel[a.priority]}`} />
         <span className="todo-title" onClick={() => hasDetail && setOpen((v) => !v)}>
           {a.title}
-          {hasDetail && <span className="memo-mark" title="지시 내용·결과 있음">📝</span>}
+          {(a.instructions || a.result) && <span className="memo-mark" title="지시 내용·결과 있음">📝</span>}
         </span>
+        {a.checklist.length > 0 && (
+          <span
+            className={`badge progress ${checkDone === a.checklist.length ? 'complete' : ''}`}
+            onClick={() => setOpen((v) => !v)}
+            title="체크리스트 진행률"
+          >
+            ☑ {checkDone}/{a.checklist.length}
+          </span>
+        )}
         {a.dueDate && (
           <span className={`badge ${isOverdue(a.dueDate, done) ? 'overdue' : ''}`} title={`기한 ${a.dueDate} ${a.dueTime?.slice(0, 5) ?? ''}`}>
             ⏰ {dueLabel(a.dueDate, a.dueTime)}
@@ -67,6 +78,21 @@ export default function AssignmentItem({ assignment: a, requesters, onStatus, on
             <>
               <div className="memo-heading">지시 내용</div>
               <Markdown text={a.instructions} />
+            </>
+          )}
+          {a.checklist.length > 0 && (
+            <>
+              <div className="memo-heading">체크리스트 ({checkDone}/{a.checklist.length})</div>
+              <ul className="checklist">
+                {a.checklist.map((c, i) => (
+                  <li key={i} className={c.done ? 'done' : ''}>
+                    <label>
+                      <input type="checkbox" checked={c.done} onChange={() => onToggleCheck(i)} />
+                      {c.text}
+                    </label>
+                  </li>
+                ))}
+              </ul>
             </>
           )}
           {a.result && (

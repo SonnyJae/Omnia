@@ -1,0 +1,10 @@
+export type Tab = 'today' | 'todo' | 'assignment' | 'schedule' | 'note' | 'search' | 'settings'
+
+/** 화면 이동 대상: 탭 + (선택) 강조할 항목 id / 캘린더에서 선택할 날짜 */
+export interface NavTarget {
+  tab: Tab
+  id?: string
+  date?: string
+}
+
+export type Go = (target: NavTarget) => void

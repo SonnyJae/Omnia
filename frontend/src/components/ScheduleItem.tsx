@@ -32,7 +32,7 @@ export default function ScheduleItem({ schedule, day, onSave, onDelete }: Props)
 
   if (editing) {
     return (
-      <li className="todo-item editing">
+      <li className="todo-item editing" data-item-id={schedule.id}>
         <ScheduleForm
           initial={schedule}
           defaultDate={day}
@@ -48,7 +48,7 @@ export default function ScheduleItem({ schedule, day, onSave, onDelete }: Props)
   }
 
   return (
-    <li className="todo-item">
+    <li className="todo-item" data-item-id={schedule.id}>
       <div className="todo-main">
         <span className="time-label">{timeLabel(schedule, day)}</span>
         <span className="todo-title" onClick={() => hasDetail && setOpen((v) => !v)}>

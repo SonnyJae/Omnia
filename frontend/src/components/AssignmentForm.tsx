@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from 'react'
 import { STATUS_LABEL, STATUS_ORDER, type AssignmentInput, type AssignmentStatus } from '../api/assignment'
 import type { Priority } from '../api/todo'
 import { today } from '../lib/date'
+import ChecklistEditor from './ChecklistEditor'
 
 interface Props {
   initial?: AssignmentInput
@@ -14,12 +15,13 @@ interface Props {
 
 const empty = (): AssignmentInput => ({
   title: '', requester: '', assignedDate: today(), dueDate: null, dueTime: null,
-  status: 'RECEIVED', priority: 'MEDIUM', instructions: null, result: null,
+  status: 'RECEIVED', priority: 'MEDIUM', instructions: null, result: null, checklist: [],
 })
 
 export default function AssignmentForm({ initial, requesters, submitLabel = '추가', onSubmit, onCancel }: Props) {
-  const [form, setForm] = useState<AssignmentInput>(() => initial ?? empty())
-  const [showMore, setShowMore] = useState(Boolean(initial?.instructions || initial?.result))
+  const [form, setForm] = useState<AssignmentInput>(() =>
+    initial ? { ...initial, checklist: initial.checklist ?? [] } : empty())
+  const [showMore, setShowMore] = useState(Boolean(initial?.instructions || initial?.result || initial?.checklist?.length))
   const listId = useId()
 
   const set = (patch: Partial<AssignmentInput>) => setForm((f) => ({ ...f, ...patch }))
@@ -34,6 +36,7 @@ export default function AssignmentForm({ initial, requesters, submitLabel = '추
       dueTime: form.dueDate ? form.dueTime?.slice(0, 5) || null : null,
       instructions: form.instructions?.trim() || null,
       result: form.result?.trim() || null,
+      checklist: form.checklist.map((c) => ({ ...c, text: c.text.trim() })).filter((c) => c.text),
     })
     if (!onCancel) {
       setForm(empty())
@@ -95,7 +98,7 @@ export default function AssignmentForm({ initial, requesters, submitLabel = '추
       </div>
       <div className="form-row">
         <button type="button" className="ghost" onClick={() => setShowMore((v) => !v)}>
-          {showMore ? '내용·결과 닫기' : '지시 내용·처리 결과'}
+          {showMore ? '상세 닫기' : `지시 내용·체크리스트·결과${form.checklist.length ? ` (${form.checklist.length})` : ''}`}
         </button>
         <span className="spacer" />
         {onCancel && <button type="button" className="ghost" onClick={onCancel}>취소</button>}
@@ -109,6 +112,7 @@ export default function AssignmentForm({ initial, requesters, submitLabel = '추
             value={form.instructions ?? ''}
             onChange={(e) => set({ instructions: e.target.value })}
           />
+          <ChecklistEditor items={form.checklist} onChange={(checklist) => set({ checklist })} />
           <textarea
             placeholder="처리 결과 (어떻게 처리했는지)"
             rows={3}

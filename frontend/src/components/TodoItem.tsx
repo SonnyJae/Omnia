@@ -26,7 +26,7 @@ export default function TodoItem({ todo, onToggle, onSave, onDelete }: Props) {
 
   if (editing) {
     return (
-      <li className="todo-item editing">
+      <li className="todo-item editing" data-item-id={todo.id}>
         <TodoForm
           initial={{ title: todo.title, dueDate: todo.dueDate, priority: todo.priority, memo: todo.memo }}
           submitLabel="저장"
@@ -41,7 +41,7 @@ export default function TodoItem({ todo, onToggle, onSave, onDelete }: Props) {
   }
 
   return (
-    <li className={`todo-item ${todo.done ? 'done' : ''}`}>
+    <li className={`todo-item ${todo.done ? 'done' : ''}`} data-item-id={todo.id}>
       <div className="todo-main">
         <input type="checkbox" checked={todo.done} onChange={onToggle} aria-label="완료" />
         <span className={`priority p-${todo.priority.toLowerCase()}`} title={`우선순위 ${priorityLabel[todo.priority]}`} />

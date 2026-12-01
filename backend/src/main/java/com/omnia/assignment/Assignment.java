@@ -3,6 +3,7 @@ package com.omnia.assignment;
 import com.omnia.common.BaseEntity;
 import com.omnia.todo.Priority;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -10,6 +11,7 @@ import jakarta.persistence.Table;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 import java.util.UUID;
 
 /** 업무 지시: 누가(requester) 무엇을(title) 어떻게(instructions) 언제까지(due) 시켰는지 */
@@ -49,6 +51,14 @@ public class Assignment extends BaseEntity {
     @Column(columnDefinition = "TEXT")
     private String result;
 
+    /** 하위 체크리스트 */
+    @Convert(converter = ChecklistConverter.class)
+    @Column(columnDefinition = "TEXT")
+    private List<ChecklistItem> checklist = List.of();
+
+    public static final int CHECKLIST_MAX_ITEMS = 100;
+    public static final int CHECKLIST_TEXT_MAX = 200;
+
     protected Assignment() {
     }
 
@@ -58,7 +68,9 @@ public class Assignment extends BaseEntity {
     }
 
     public void update(String title, String requester, LocalDate assignedDate, LocalDate dueDate, LocalTime dueTime,
-                       AssignmentStatus status, Priority priority, String instructions, String result) {
+                       AssignmentStatus status, Priority priority, String instructions, String result,
+                       List<ChecklistItem> checklist) {
+        this.checklist = normalize(checklist);
         this.title = title;
         this.requester = requester;
         this.assignedDate = assignedDate;
@@ -70,6 +82,23 @@ public class Assignment extends BaseEntity {
         this.result = result;
     }
 
+    /** 줄바꿈 제거·앞뒤 공백 제거·빈 항목 제거·개수/길이 제한 */
+    static List<ChecklistItem> normalize(List<ChecklistItem> items) {
+        if (items == null) {
+            return List.of();
+        }
+        return items.stream()
+                .filter(i -> i != null && i.text() != null)
+                .map(i -> {
+                    String t = i.text().replaceAll("[\\r\\n]+", " ").strip();
+                    return new ChecklistItem(t.length() > CHECKLIST_TEXT_MAX ? t.substring(0, CHECKLIST_TEXT_MAX) : t, i.done());
+                })
+                .filter(i -> !i.text().isEmpty())
+                .limit(CHECKLIST_MAX_ITEMS)
+                .toList();
+    }
+
+    public List<ChecklistItem> getChecklist() { return checklist; }
     public String getTitle() { return title; }
     public String getRequester() { return requester; }
     public LocalDate getAssignedDate() { return assignedDate; }

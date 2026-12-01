@@ -83,7 +83,7 @@ public class SyncService {
                     if (invalidText(in.title(), TITLE_MAX) || invalidText(in.requester(), REQUESTER_MAX)
                             || in.assignedDate() == null) return false;
                     a.update(in.title().strip(), in.requester().strip(), in.assignedDate(), in.dueDate(), in.dueTime(),
-                            in.status(), in.priority(), in.instructions(), in.result());
+                            in.status(), in.priority(), in.instructions(), in.result(), in.checklist());
                     return true;
                 });
 

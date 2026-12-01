@@ -61,7 +61,22 @@ class SyncControllerTest {
 
         sync("{\"assignments\":[" + base.formatted(id, "DONE", "\"메일로 보고\"", "2026-12-01T02:00:00Z") + "]}")
                 .andExpect(jsonPath("$.assignments[0].status").value("DONE"))
-                .andExpect(jsonPath("$.assignments[0].result").value("메일로 보고"));
+                .andExpect(jsonPath("$.assignments[0].result").value("메일로 보고"))
+                .andExpect(jsonPath("$.assignments[0].checklist.length()").value(0));
+
+        // 하위 체크리스트: 줄바꿈·빈 항목 정규화, 저장 후 그대로 복원
+        String withChecklist = base.formatted(id, "IN_PROGRESS", "null", "2026-12-01T03:00:00Z")
+                .replace("\"deleted\":false", """
+                        "checklist":[{"text":"자료 수집","done":true},{"text":" 초안\\n작성 ","done":false},{"text":"  ","done":false}],
+                        "deleted":false""");
+        sync("{\"assignments\":[" + withChecklist + "]}")
+                .andExpect(jsonPath("$.assignments[0].checklist.length()").value(2))
+                .andExpect(jsonPath("$.assignments[0].checklist[0].text").value("자료 수집"))
+                .andExpect(jsonPath("$.assignments[0].checklist[0].done").value(true))
+                .andExpect(jsonPath("$.assignments[0].checklist[1].text").value("초안 작성"))
+                .andExpect(jsonPath("$.assignments[0].checklist[1].done").value(false));
+        sync("{\"since\":null}")
+                .andExpect(jsonPath("$.assignments[0].checklist[1].text").value("초안 작성"));
 
         // 지시자 없음 → 거부
         String bad = UUID.randomUUID().toString();

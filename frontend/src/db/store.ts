@@ -4,7 +4,7 @@ import type { Note, NoteInput } from '../api/note'
 import { KINDS, type Kind, type SyncItems, type SyncResponse } from '../api/sync'
 import type { Schedule, ScheduleInput } from '../api/schedule'
 import type { Todo, TodoInput } from '../api/todo'
-import { datePart } from '../lib/date'
+import { addDays, datePart, today as todayStr } from '../lib/date'
 import { uuid } from '../lib/uuid'
 import { getAll, getOne, promisify, transaction } from './idb'
 
@@ -92,7 +92,8 @@ const PRIORITY_RANK = { HIGH: 0, MEDIUM: 1, LOW: 2 } as const
 
 /** 기한 가까운 순(없으면 뒤로) → 진행중 우선 → 우선순위 → 최근 지시 */
 export async function listAssignments(): Promise<Assignment[]> {
-  return (await alive('assignments')).sort((a, b) =>
+  // 체크리스트 도입 전에 저장된 항목은 checklist 가 없다
+  return (await alive('assignments')).map((a) => ({ ...a, checklist: a.checklist ?? [] })).sort((a, b) =>
     (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999')
     || (a.dueTime ?? '99').localeCompare(b.dueTime ?? '99')
     || STATUS_RANK[a.status] - STATUS_RANK[b.status]
@@ -104,6 +105,14 @@ export const createAssignment = (input: AssignmentInput) => create('assignments'
 export const updateAssignment = (id: string, input: AssignmentInput) => patch('assignments', id, input)
 export const setAssignmentStatus = (id: string, status: AssignmentStatus) => patch('assignments', id, { status })
 export const deleteAssignment = (id: string) => remove('assignments', id)
+
+/** 체크리스트 한 줄 완료 토글 */
+export async function toggleChecklistItem(id: string, index: number) {
+  const cur = await getOne<Assignment>('assignments', id)
+  const list = cur?.checklist ?? []
+  if (!list[index]) return
+  await patch('assignments', id, { checklist: list.map((c, i) => (i === index ? { ...c, done: !c.done } : c)) })
+}
 
 /** 자동완성용 지시자 목록 (자주 쓴 순) */
 export async function listRequesters(): Promise<string[]> {
@@ -151,6 +160,86 @@ export async function listCalendar(from: string, to: string): Promise<CalendarDa
         || a.createdAt.localeCompare(b.createdAt)),
     assignments: assignments.filter((a) => inRange(a.dueDate)),
     todos: todos.filter((t) => inRange(t.dueDate)),
+  }
+}
+
+// ─── 오늘 화면 ──────────────────────────────────────────────
+
+export interface TodayData {
+  today: string
+  /** 기한이 지났는데 끝나지 않은 업무·할 일 */
+  overdueAssignments: Assignment[]
+  overdueTodos: Todo[]
+  /** 오늘에 걸친 일정 */
+  schedules: Schedule[]
+  dueAssignments: Assignment[]
+  dueTodos: Todo[]
+  /** 진행중(기한이 오늘·지남인 것 제외) */
+  inProgress: Assignment[]
+  /** 내일부터 7일 */
+  upcoming: CalendarData
+  pinnedNotes: Note[]
+}
+
+export async function loadToday(): Promise<TodayData> {
+  const today = todayStr()
+  const tomorrow = addDays(today, 1)
+  const weekEnd = addDays(today, 7)
+
+  const [assignments, todos, todayCal, upcoming, notes] = await Promise.all([
+    listAssignments(), listTodos(), listCalendar(today, today), listCalendar(tomorrow, weekEnd), listNotes(),
+  ])
+  const open = assignments.filter((a) => a.status !== 'DONE')
+  const openTodos = todos.filter((t) => !t.done)
+  return {
+    today,
+    overdueAssignments: open.filter((a) => a.dueDate && a.dueDate < today),
+    overdueTodos: openTodos.filter((t) => t.dueDate && t.dueDate < today),
+    schedules: todayCal.schedules,
+    dueAssignments: open.filter((a) => a.dueDate === today),
+    dueTodos: openTodos.filter((t) => t.dueDate === today),
+    inProgress: open.filter((a) => a.status === 'IN_PROGRESS' && !(a.dueDate && a.dueDate <= today)),
+    upcoming: {
+      schedules: upcoming.schedules,
+      assignments: upcoming.assignments.filter((a) => a.status !== 'DONE'),
+      todos: upcoming.todos.filter((t) => !t.done),
+    },
+    pinnedNotes: notes.filter((n) => n.pinned),
+  }
+}
+
+// ─── 통합 검색 ──────────────────────────────────────────────
+
+export interface SearchResult {
+  todos: Todo[]
+  assignments: Assignment[]
+  schedules: Schedule[]
+  notes: Note[]
+}
+
+const SEARCH_LIMIT = 30
+
+/** 공백으로 나눈 모든 단어가 들어 있는 항목 (대소문자 무시) */
+export async function searchAll(query: string): Promise<SearchResult> {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.length) return { todos: [], assignments: [], schedules: [], notes: [] }
+  const hit = (...fields: (string | null | undefined)[]) => {
+    const text = fields.filter(Boolean).join('\n').toLowerCase()
+    return words.every((w) => text.includes(w))
+  }
+  const [todos, assignments, schedules, notes] = await Promise.all([
+    listTodos(), listAssignments(), alive('schedules'), listNotes(),
+  ])
+  return {
+    todos: todos.filter((t) => hit(t.title, t.memo)).slice(0, SEARCH_LIMIT),
+    assignments: assignments
+      .filter((a) => hit(a.title, a.requester, a.instructions, a.result, ...a.checklist.map((c) => c.text)))
+      .slice(0, SEARCH_LIMIT),
+    schedules: schedules
+      .filter((s) => hit(s.title, s.location, s.memo))
+      .sort((a, b) => b.startAt.localeCompare(a.startAt))
+      .slice(0, SEARCH_LIMIT),
+    notes: notes.filter((n) => hit(n.title, n.content, ...n.tags)).slice(0, SEARCH_LIMIT),
   }
 }
 
@@ -238,7 +327,14 @@ const hasMeta = (x: Rec) => isStr(x.id) && isStr(x.editedAt) && isStr(x.createdA
 const NORMALIZE: Record<Kind, (x: Rec) => Rec | null> = {
   todos: (x) => (hasMeta(x) && isStr(x.title) ? x : null),
   schedules: (x) => (hasMeta(x) && isStr(x.title) && isStr(x.startAt) && isStr(x.endAt) ? x : null),
-  assignments: (x) => (hasMeta(x) && isStr(x.title) && isStr(x.requester) && isStr(x.assignedDate) ? x : null),
+  assignments: (x) => (hasMeta(x) && isStr(x.title) && isStr(x.requester) && isStr(x.assignedDate)
+    ? {
+        ...x,
+        checklist: Array.isArray(x.checklist)
+          ? x.checklist.filter((c: Rec) => c && isStr(c.text)).map((c: Rec) => ({ text: c.text, done: c.done === true }))
+          : [],
+      }
+    : null),
   notes: (x) => (hasMeta(x) ? { ...x, tags: Array.isArray(x.tags) ? x.tags.filter(isStr) : [] } : null),
 }
 

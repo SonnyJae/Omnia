@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useLiveQuery } from '../db/hooks'
 import {
-  createAssignment, deleteAssignment, listAssignments, listRequesters, setAssignmentStatus, updateAssignment,
+  createAssignment, deleteAssignment, listAssignments, listRequesters, setAssignmentStatus, toggleChecklistItem,
+  updateAssignment,
 } from '../db/store'
 import { isOverdue } from '../lib/due'
 import AssignmentForm from './AssignmentForm'
@@ -9,6 +10,8 @@ import AssignmentItem from './AssignmentItem'
 
 interface Props {
   run: (fn: () => Promise<void>) => Promise<void>
+  /** 검색 등에서 특정 업무로 이동해 왔을 때: 완료 업무도 보이도록 '전체'로 시작 */
+  focusId?: string
 }
 
 type Filter = 'active' | 'done' | 'all'
@@ -19,10 +22,10 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: 'all', label: '전체' },
 ]
 
-export default function AssignmentView({ run }: Props) {
+export default function AssignmentView({ run, focusId }: Props) {
   const assignments = useLiveQuery(listAssignments)
   const requesters = useLiveQuery(listRequesters) ?? []
-  const [filter, setFilter] = useState<Filter>('active')
+  const [filter, setFilter] = useState<Filter>(focusId ? 'all' : 'active')
   const [requester, setRequester] = useState('')
 
   const all = assignments ?? []
@@ -73,6 +76,7 @@ export default function AssignmentView({ run }: Props) {
               assignment={a}
               requesters={requesters}
               onStatus={(status) => run(() => setAssignmentStatus(a.id, status))}
+              onToggleCheck={(index) => run(() => toggleChecklistItem(a.id, index))}
               onSave={(input) => run(() => updateAssignment(a.id, input))}
               onDelete={() => run(() => deleteAssignment(a.id))}
             />

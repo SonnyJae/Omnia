@@ -2,15 +2,17 @@ import { useCallback, useEffect, useState } from 'react'
 import AssignmentView from './components/AssignmentView'
 import NotesView from './components/NotesView'
 import ScheduleView from './components/ScheduleView'
+import SearchView from './components/SearchView'
 import SettingsView from './components/SettingsView'
 import SyncBadge from './components/SyncBadge'
+import TodayView from './components/TodayView'
 import TodoView from './components/TodoView'
 import { startSync } from './db/sync'
+import type { NavTarget, Tab } from './lib/nav'
 
-type Tab = 'todo' | 'assignment' | 'schedule' | 'note' | 'settings'
-
-/** 하단(모바일)/상단 탭. 설정은 헤더의 ⚙ 버튼으로 */
+/** 하단(모바일)/상단 탭. 검색·설정은 헤더 아이콘으로 */
 const TABS: { key: Tab; label: string }[] = [
+  { key: 'today', label: '오늘' },
   { key: 'todo', label: '할 일' },
   { key: 'assignment', label: '업무' },
   { key: 'schedule', label: '일정' },
@@ -20,9 +22,14 @@ const TABS: { key: Tab; label: string }[] = [
 /** 넓은 화면을 쓰는 탭 */
 const WIDE: Tab[] = ['schedule', 'note']
 
+const FLASH_MS = 1600
+const FIND_RETRY_FRAMES = 30
+
 export default function App() {
-  const [tab, setTab] = useState<Tab>('todo')
+  const [nav, setNav] = useState<NavTarget & { seq: number }>({ tab: 'today', seq: 0 })
   const [error, setError] = useState<string | null>(null)
+  const [searchQuery, setSearchQuery] = useState('')
+  const tab = nav.tab
 
   useEffect(() => startSync(), [])
 
@@ -36,31 +43,61 @@ export default function App() {
     }
   }, [])
 
-  const changeTab = (t: Tab) => {
+  /** 화면 이동 (seq 로 같은 탭 재이동도 새로 그리게) */
+  const go = useCallback((target: NavTarget) => {
     setError(null)
-    setTab(t)
-  }
+    setNav((prev) => ({ ...target, seq: prev.seq + 1 }))
+  }, [])
+
+  // 이동 대상 항목으로 스크롤 + 잠깐 강조 (데이터가 비동기로 그려지므로 몇 프레임 재시도)
+  useEffect(() => {
+    if (!nav.id) return
+    let frame = 0
+    let raf = 0
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const find = () => {
+      const el = document.querySelector<HTMLElement>(`[data-item-id="${nav.id}"]`)
+      if (el) {
+        el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+        el.classList.add('flash')
+        timer = setTimeout(() => el.classList.remove('flash'), FLASH_MS)
+      } else if (frame++ < FIND_RETRY_FRAMES) {
+        raf = requestAnimationFrame(find)
+      }
+    }
+    raf = requestAnimationFrame(find)
+    return () => {
+      cancelAnimationFrame(raf)
+      clearTimeout(timer)
+    }
+  }, [nav])
+
+  const viewKey = `${tab}-${nav.seq}`
 
   return (
     <div className={`app ${WIDE.includes(tab) ? 'wide' : ''}`}>
       <header className="app-header">
-        <h1>Omnia</h1>
-        <SyncBadge onClick={() => changeTab('settings')} />
+        <h1 onClick={() => go({ tab: 'today' })} className="brand">Omnia</h1>
+        <SyncBadge onClick={() => go({ tab: 'settings' })} />
         <span className="spacer" />
         <nav className="tabs">
           {TABS.map((t) => (
-            <button
-              key={t.key}
-              className={`tab ${tab === t.key ? 'active' : ''}`}
-              onClick={() => changeTab(t.key)}
-            >
+            <button key={t.key} className={`tab ${tab === t.key ? 'active' : ''}`} onClick={() => go({ tab: t.key })}>
               {t.label}
             </button>
           ))}
         </nav>
         <button
+          className={`ghost icon-btn ${tab === 'search' ? 'active' : ''}`}
+          onClick={() => go({ tab: 'search' })}
+          aria-label="검색"
+          title="검색"
+        >
+          🔍
+        </button>
+        <button
           className={`ghost icon-btn ${tab === 'settings' ? 'active' : ''}`}
-          onClick={() => changeTab('settings')}
+          onClick={() => go({ tab: 'settings' })}
           aria-label="설정"
           title="설정"
         >
@@ -70,10 +107,12 @@ export default function App() {
 
       {error && <p className="error">{error}</p>}
 
-      {tab === 'todo' && <TodoView run={run} />}
-      {tab === 'assignment' && <AssignmentView run={run} />}
-      {tab === 'schedule' && <ScheduleView run={run} />}
-      {tab === 'note' && <NotesView run={run} />}
+      {tab === 'today' && <TodayView key={viewKey} run={run} go={go} />}
+      {tab === 'todo' && <TodoView key={viewKey} run={run} />}
+      {tab === 'assignment' && <AssignmentView key={viewKey} run={run} focusId={nav.id} />}
+      {tab === 'schedule' && <ScheduleView key={viewKey} run={run} initialDate={nav.date} />}
+      {tab === 'note' && <NotesView key={viewKey} run={run} />}
+      {tab === 'search' && <SearchView go={go} query={searchQuery} onQuery={setSearchQuery} />}
       {tab === 'settings' && <SettingsView run={run} />}
     </div>
   )

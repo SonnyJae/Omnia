@@ -2,6 +2,7 @@ package com.omnia.sync;
 
 import com.omnia.assignment.Assignment;
 import com.omnia.assignment.AssignmentStatus;
+import com.omnia.assignment.ChecklistItem;
 import com.omnia.note.Note;
 import com.omnia.schedule.Schedule;
 import com.omnia.todo.Priority;
@@ -105,6 +106,7 @@ public final class SyncDto {
             Priority priority,
             String instructions,
             String result,
+            List<ChecklistItem> checklist,
             Boolean deleted,
             Instant createdAt,
             @NotNull Instant editedAt,
@@ -112,7 +114,7 @@ public final class SyncDto {
     ) implements Item {
         public static AssignmentItem from(Assignment a) {
             return new AssignmentItem(a.getId(), a.getTitle(), a.getRequester(), a.getAssignedDate(), a.getDueDate(),
-                    a.getDueTime(), a.getStatus(), a.getPriority(), a.getInstructions(), a.getResult(),
+                    a.getDueTime(), a.getStatus(), a.getPriority(), a.getInstructions(), a.getResult(), a.getChecklist(),
                     a.isDeleted(), a.getCreatedAt(), a.getEditedAt(), a.getUpdatedAt());
         }
     }

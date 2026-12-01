@@ -42,7 +42,7 @@ export default function NotesView({ run }: Props) {
 
   const renderCard = (n: Note) =>
     editingId === n.id ? (
-      <div key={n.id} className="note-card editing">
+      <div key={n.id} className="note-card editing" data-item-id={n.id}>
         <NoteForm
           initial={n}
           allTags={allTags}
@@ -54,7 +54,7 @@ export default function NotesView({ run }: Props) {
         />
       </div>
     ) : (
-      <article key={n.id} className={`note-card ${n.pinned ? 'pinned' : ''}`}>
+      <article key={n.id} className={`note-card ${n.pinned ? 'pinned' : ''}`} data-item-id={n.id}>
         <div className="note-body" onClick={() => setEditingId(n.id)} title="눌러서 수정">
           {n.title && <h3 className="note-title">{n.title}</h3>}
           <Markdown text={n.content} className="note-preview" />

@@ -14,6 +14,8 @@ import StatusSelect from './StatusSelect'
 
 interface Props {
   run: (fn: () => Promise<void>) => Promise<void>
+  /** 처음 선택할 날짜 (검색·오늘 화면에서 이동해 왔을 때) */
+  initialDate?: string
 }
 
 const MAX_CHIPS = 3
@@ -48,8 +50,8 @@ function chipsFor(day: string, schedules: Schedule[], assignments: Assignment[],
   ]
 }
 
-export default function ScheduleView({ run }: Props) {
-  const [selected, setSelected] = useState(today)
+export default function ScheduleView({ run, initialDate }: Props) {
+  const [selected, setSelected] = useState(() => initialDate ?? today())
   const [year, setYear] = useState(() => Number(selected.slice(0, 4)))
   const [month, setMonth] = useState(() => Number(selected.slice(5, 7)) - 1)
 
@@ -164,7 +166,7 @@ export default function ScheduleView({ run }: Props) {
             <h3 className="panel-sub">⏰ 업무 기한</h3>
             <ul className="todo-list compact">
               {dayAssignments.map((a) => (
-                <li key={a.id} className={`todo-item ${a.status === 'DONE' ? 'done' : ''}`}>
+                <li key={a.id} className={`todo-item ${a.status === 'DONE' ? 'done' : ''}`} data-item-id={a.id}>
                   <div className="todo-main">
                     <StatusSelect status={a.status} onChange={(status) => run(() => setAssignmentStatus(a.id, status))} />
                     <span className="todo-title">{a.title}</span>
@@ -183,7 +185,7 @@ export default function ScheduleView({ run }: Props) {
             <h3 className="panel-sub">☐ 할 일 마감</h3>
             <ul className="todo-list compact">
               {dayTodos.map((t) => (
-                <li key={t.id} className={`todo-item ${t.done ? 'done' : ''}`}>
+                <li key={t.id} className={`todo-item ${t.done ? 'done' : ''}`} data-item-id={t.id}>
                   <div className="todo-main">
                     <input type="checkbox" checked={t.done} onChange={() => run(() => toggleTodo(t.id))} aria-label="완료" />
                     <span className="todo-title">{t.title}</span>

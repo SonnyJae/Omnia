@@ -12,6 +12,12 @@ export const STATUS_LABEL: Record<AssignmentStatus, string> = {
 
 export const STATUS_ORDER: AssignmentStatus[] = ['RECEIVED', 'IN_PROGRESS', 'ON_HOLD', 'DONE']
 
+/** 하위 체크리스트 한 줄 */
+export interface ChecklistItem {
+  text: string
+  done: boolean
+}
+
 /** 업무 지시: 누가(requester) 무엇을(title) 어떻게(instructions) 언제까지(dueDate/dueTime) */
 export interface Assignment {
   id: string
@@ -26,6 +32,7 @@ export interface Assignment {
   priority: Priority
   instructions: string | null
   result: string | null
+  checklist: ChecklistItem[]
   deleted: boolean
   createdAt: string
   editedAt: string
@@ -33,4 +40,4 @@ export interface Assignment {
 }
 
 export type AssignmentInput = Pick<Assignment,
-  'title' | 'requester' | 'assignedDate' | 'dueDate' | 'dueTime' | 'status' | 'priority' | 'instructions' | 'result'>
+  'title' | 'requester' | 'assignedDate' | 'dueDate' | 'dueTime' | 'status' | 'priority' | 'instructions' | 'result' | 'checklist'>
