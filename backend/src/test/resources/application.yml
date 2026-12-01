@@ -1,8 +1,11 @@
 spring:
   datasource:
-    url: jdbc:h2:mem:omnia;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    url: jdbc:h2:mem:omnia;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
     username: sa
     password:
   jpa:
     hibernate:
-      ddl-auto: create-drop
+      # 테스트도 운영과 같이 Flyway 로 스키마 생성 → 마이그레이션 SQL 과 엔티티가 어긋나면 테스트가 실패한다
+      ddl-auto: validate
+  flyway:
+    baseline-on-migrate: false

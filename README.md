@@ -45,6 +45,15 @@ npm run dev
 
 IntelliJ에서는 `backend/build.gradle`을 열어 Gradle 프로젝트로 import한 뒤 `OmniaApplication`을 실행하면 됩니다.
 
+### 운영 배포 (집 PC + Tailscale, 무료)
+
+```bash
+cp .env.example .env     # DB_PASSWORD 변경
+docker compose -f docker-compose.prod.yml up -d --build   # http://127.0.0.1:8088
+```
+
+휴대폰 연결·백업·업데이트 방법은 **[docs/deploy.md](docs/deploy.md)** 참고.
+
 ### PWA (홈 화면 설치) 확인
 
 서비스 워커는 개발 서버(`npm run dev`)에서는 등록하지 않습니다(캐시 때문에 수정 사항이 안 보이는 문제 방지).
@@ -107,7 +116,8 @@ npm run preview          # http://localhost:4173 (/api 프록시 동일)
 
 - 모든 항목은 `id(UUID)`, `userId`, `createdAt`, `updatedAt`, `editedAt`, `deleted`를 가진다 (`BaseEntity`).
 - 로그인 전까지는 `CurrentUser.ID` 고정 사용자로 동작.
-- 스키마는 MVP 동안 `ddl-auto: update`, 안정화되면 Flyway로 전환.
+- 스키마는 **Flyway**(`backend/src/main/resources/db/migration/V*.sql`)로 관리하고 Hibernate 는 검증(`ddl-auto: validate`)만 한다.
+  테이블을 바꿀 땐 새 `V{n}__설명.sql` 을 추가한다(적용된 파일은 수정 금지). 테스트(H2)도 같은 SQL 로 스키마를 만든다.
 
 ## 로드맵
 
@@ -118,4 +128,5 @@ npm run preview          # http://localhost:4173 (/api 프록시 동일)
 - [x] 5. 오프라인 저장(IndexedDB) + 동기화, JSON 내보내기/불러오기
 - [x] 기능 다듬기 1차: 업무 지시, 캘린더 연동(업무 기한·할 일 마감), 메모(태그·고정·검색), 마크다운 렌더링
 - [x] 기능 다듬기 2차: 오늘 화면, 통합 검색, 업무 하위 체크리스트
+- [x] 배포 준비: Docker 운영 구성(nginx + Spring Boot + PostgreSQL), Flyway 전환, 백업 스크립트, Tailscale 가이드
 - [ ] 6. 로그인 (후순위)

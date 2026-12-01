@@ -16,3 +16,6 @@ frontend/dist/
 # env
 .env
 *.local
+
+# 운영 DB 백업 (deploy/backup.ps1)
+backups/

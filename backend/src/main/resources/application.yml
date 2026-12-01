@@ -7,12 +7,27 @@ spring:
     password: ${DB_PASSWORD:omnia}
   jpa:
     hibernate:
-      # MVP 단계: 엔티티 기준으로 테이블 자동 생성/변경. 스키마가 안정되면 Flyway로 전환 예정
-      ddl-auto: update
+      # 스키마는 Flyway(db/migration/*.sql)가 만들고, Hibernate 는 엔티티와 맞는지 검증만 한다
+      ddl-auto: validate
     open-in-view: false
     properties:
       hibernate:
         format_sql: true
+  flyway:
+    # Flyway 도입 전 Hibernate 가 만든 기존 DB: V1 을 이미 적용된 것으로 보고 V2 부터 적용
+    baseline-on-migrate: true
+    baseline-version: 1
 
 server:
   port: 8080
+
+# 컨테이너 상태 확인용 (/actuator/health) 만 노출
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
