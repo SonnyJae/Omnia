@@ -44,6 +44,19 @@ IntelliJ에서는 `backend/build.gradle`을 열어 Gradle 프로젝트로 import
 | PATCH | `/api/todos/{id}/toggle` | 완료 토글 |
 | DELETE | `/api/todos/{id}` | 삭제 (soft delete) |
 
+## API (일정)
+
+| Method | URL | 설명 |
+|---|---|---|
+| GET | `/api/schedules?from=2026-12-01&to=2026-12-31` | 기간(양 끝 포함)에 걸친 일정 목록, 시작 순 |
+| GET | `/api/schedules/{id}` | 단건 조회 |
+| POST | `/api/schedules` | 추가 `{title, allDay, startAt, endAt, location, memo}` |
+| PUT | `/api/schedules/{id}` | 수정 |
+| DELETE | `/api/schedules/{id}` | 삭제 (soft delete) |
+
+- `startAt`/`endAt`은 타임존 없는 로컬 일시(`2026-12-05T14:00:00`). `endAt` 생략 시 `startAt`과 동일.
+- 하루 종일(`allDay`) 일정은 시각이 00:00으로 정규화되며 `endAt`은 마지막 날(포함) 기준.
+
 ## 설계 메모
 
 - 모든 항목은 `id(UUID)`, `userId`, `createdAt`, `updatedAt`, `deleted`를 가진다 (`BaseEntity`).
@@ -55,7 +68,7 @@ IntelliJ에서는 `backend/build.gradle`을 열어 Gradle 프로젝트로 import
 
 - [x] 1. 프로젝트 세팅 (모노레포, DB, 백엔드/프론트 뼈대)
 - [x] 2. Todo CRUD + 메모
-- [ ] 3. 일정 CRUD + 메모, 캘린더 뷰
+- [x] 3. 일정 CRUD + 메모, 캘린더 뷰
 - [ ] 4. 반응형 다듬기 + PWA (모바일 홈 화면 설치)
 - [ ] 5. 로그인
 - [ ] 6. 오프라인 저장(IndexedDB) + 동기화, JSON 내보내기/불러오기

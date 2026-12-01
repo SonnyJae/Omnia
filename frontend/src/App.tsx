@@ -1,58 +1,48 @@
-import { useEffect, useState } from 'react'
-import { todoApi, type Todo } from './api/todo'
-import TodoForm from './components/TodoForm'
-import TodoItem from './components/TodoItem'
+import { useCallback, useState } from 'react'
+import ScheduleView from './components/ScheduleView'
+import TodoView from './components/TodoView'
+
+type Tab = 'todo' | 'schedule'
+
+const TABS: { key: Tab; label: string }[] = [
+  { key: 'todo', label: '할 일' },
+  { key: 'schedule', label: '일정' },
+]
 
 export default function App() {
-  const [todos, setTodos] = useState<Todo[]>([])
+  const [tab, setTab] = useState<Tab>('todo')
   const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
 
-  const run = async (fn: () => Promise<void>) => {
+  /** API 호출 공통 에러 처리 */
+  const run = useCallback(async (fn: () => Promise<void>) => {
     try {
       setError(null)
       await fn()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     }
-  }
-
-  const reload = () => run(async () => setTodos(await todoApi.list()))
-
-  useEffect(() => {
-    reload().finally(() => setLoading(false))
   }, [])
-
-  const remaining = todos.filter((t) => !t.done).length
 
   return (
     <div className="app">
       <header className="app-header">
         <h1>Omnia</h1>
-        <span className="muted">남은 할 일 {remaining}개</span>
+        <nav className="tabs">
+          {TABS.map((t) => (
+            <button
+              key={t.key}
+              className={`tab ${tab === t.key ? 'active' : ''}`}
+              onClick={() => { setError(null); setTab(t.key) }}
+            >
+              {t.label}
+            </button>
+          ))}
+        </nav>
       </header>
-
-      <TodoForm onSubmit={(input) => run(async () => { await todoApi.create(input); await reload() })} />
 
       {error && <p className="error">{error}</p>}
 
-      {loading ? (
-        <p className="muted">불러오는 중…</p>
-      ) : todos.length === 0 ? (
-        <p className="muted empty">할 일이 없어요. 위에서 추가해보세요.</p>
-      ) : (
-        <ul className="todo-list">
-          {todos.map((todo) => (
-            <TodoItem
-              key={todo.id}
-              todo={todo}
-              onToggle={() => run(async () => { await todoApi.toggle(todo.id); await reload() })}
-              onSave={(input) => run(async () => { await todoApi.update(todo.id, input); await reload() })}
-              onDelete={() => run(async () => { await todoApi.remove(todo.id); await reload() })}
-            />
-          ))}
-        </ul>
-      )}
+      {tab === 'todo' ? <TodoView run={run} /> : <ScheduleView run={run} />}
     </div>
   )
 }
