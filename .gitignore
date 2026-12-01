@@ -1,0 +1,18 @@
+# IDE
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# backend
+backend/.gradle/
+backend/build/
+backend/out/
+
+# frontend
+frontend/node_modules/
+frontend/dist/
+
+# env
+.env
+*.local

@@ -1,0 +1,101 @@
+:root {
+  --bg: #f6f5f2;
+  --surface: #ffffff;
+  --text: #1f1f1f;
+  --muted: #8a8a8a;
+  --border: #e4e2dc;
+  --accent: #3b6e5a;
+  --danger: #c0392b;
+  --high: #e05a47;
+  --medium: #e8b04a;
+  --low: #8fb39f;
+  font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1a1a1a;
+    --surface: #242424;
+    --text: #ececec;
+    --muted: #8f8f8f;
+    --border: #353535;
+    --accent: #7fb69e;
+  }
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+
+.app { max-width: 720px; margin: 0 auto; padding: 24px 16px 64px; }
+.app-header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 16px; }
+.app-header h1 { margin: 0; font-size: 1.6rem; letter-spacing: -0.02em; }
+
+.muted { color: var(--muted); font-size: 0.9rem; }
+.empty { text-align: center; padding: 32px 0; }
+.error { color: var(--danger); }
+
+input, select, textarea, button { font: inherit; color: inherit; }
+input, select, textarea {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+textarea { width: 100%; resize: vertical; }
+
+button { border: none; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+button.primary { background: var(--accent); color: #fff; }
+button.ghost { background: transparent; border: 1px solid var(--border); }
+button.small { padding: 4px 10px; font-size: 0.85rem; }
+button.danger { color: var(--danger); }
+
+.todo-form {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.title-input { width: 100%; font-size: 1rem; }
+.form-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.spacer { flex: 1; }
+
+.todo-list { list-style: none; padding: 0; margin: 16px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.todo-item { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+.todo-item.editing { padding: 0; border: none; }
+.todo-item.done .todo-title { text-decoration: line-through; color: var(--muted); }
+.todo-main { display: flex; align-items: center; gap: 10px; }
+.todo-main input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--accent); }
+.todo-title { flex: 1; cursor: default; word-break: break-word; }
+.memo-mark { margin-left: 6px; font-size: 0.85rem; cursor: pointer; }
+
+.priority { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.p-high { background: var(--high); }
+.p-medium { background: var(--medium); }
+.p-low { background: var(--low); }
+
+.badge { font-size: 0.8rem; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; }
+.badge.overdue { color: var(--danger); border-color: var(--danger); }
+
+.actions { display: flex; gap: 4px; }
+
+.memo {
+  margin: 8px 0 0 28px;
+  padding: 8px 10px;
+  background: var(--bg);
+  border-radius: 8px;
+  white-space: pre-wrap;
+  font-family: inherit;
+  font-size: 0.9rem;
+}
+
+/* 모바일 */
+@media (max-width: 520px) {
+  .app { padding: 16px 12px 48px; }
+  .todo-main { flex-wrap: wrap; }
+  .actions { width: 100%; justify-content: flex-end; }
+}

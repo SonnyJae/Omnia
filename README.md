@@ -1,2 +1,61 @@
 # Omnia
-Omnia
+
+웹·모바일에서 함께 쓰는 개인 수첩 (할 일 · 일정 · 메모).
+
+## 구조
+
+```
+omnia/
+├─ backend/            # Spring Boot 4 + JPA + PostgreSQL (Java 21+)
+├─ frontend/           # React + TypeScript + Vite
+└─ docker-compose.yml  # 로컬 PostgreSQL
+```
+
+## 실행 방법
+
+**필요한 것:** JDK 21 이상, Node.js LTS, Docker Desktop
+
+```bash
+# 1. DB 실행
+docker compose up -d
+
+# 2. 백엔드 (http://localhost:8080)
+cd backend
+./gradlew bootRun        # Windows: gradlew.bat bootRun
+
+# 3. 프론트 (http://localhost:5173)
+cd frontend
+npm install
+npm run dev
+```
+
+프론트의 `/api` 요청은 Vite 프록시로 백엔드(8080)에 전달됩니다.
+
+IntelliJ에서는 `backend/build.gradle`을 열어 Gradle 프로젝트로 import한 뒤 `OmniaApplication`을 실행하면 됩니다.
+
+## API (Todo)
+
+| Method | URL | 설명 |
+|---|---|---|
+| GET | `/api/todos` | 목록 (미완료 → 마감일 순) |
+| GET | `/api/todos/{id}` | 단건 조회 |
+| POST | `/api/todos` | 추가 `{title, dueDate, priority, memo}` |
+| PUT | `/api/todos/{id}` | 수정 |
+| PATCH | `/api/todos/{id}/toggle` | 완료 토글 |
+| DELETE | `/api/todos/{id}` | 삭제 (soft delete) |
+
+## 설계 메모
+
+- 모든 항목은 `id(UUID)`, `userId`, `createdAt`, `updatedAt`, `deleted`를 가진다 (`BaseEntity`).
+  이후 오프라인 저장·JSON 내보내기/병합·서버 동기화의 기준.
+- 로그인 전까지는 `CurrentUser.ID` 고정 사용자로 동작.
+- 스키마는 MVP 동안 `ddl-auto: update`, 안정화되면 Flyway로 전환.
+
+## 로드맵
+
+- [x] 1. 프로젝트 세팅 (모노레포, DB, 백엔드/프론트 뼈대)
+- [x] 2. Todo CRUD + 메모
+- [ ] 3. 일정 CRUD + 메모, 캘린더 뷰
+- [ ] 4. 반응형 다듬기 + PWA (모바일 홈 화면 설치)
+- [ ] 5. 로그인
+- [ ] 6. 오프라인 저장(IndexedDB) + 동기화, JSON 내보내기/불러오기
