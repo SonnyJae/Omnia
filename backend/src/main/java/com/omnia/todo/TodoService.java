@@ -36,6 +36,7 @@ public class TodoService {
     public TodoDto.Response update(UUID userId, UUID id, TodoDto.Request req) {
         Todo todo = find(userId, id);
         todo.update(req.title(), req.dueDate(), req.priority(), req.memo());
+        todo.markEdited();
         return TodoDto.Response.from(repository.saveAndFlush(todo));
     }
 
@@ -43,6 +44,7 @@ public class TodoService {
     public TodoDto.Response toggle(UUID userId, UUID id) {
         Todo todo = find(userId, id);
         todo.toggleDone();
+        todo.markEdited();
         return TodoDto.Response.from(repository.saveAndFlush(todo));
     }
 

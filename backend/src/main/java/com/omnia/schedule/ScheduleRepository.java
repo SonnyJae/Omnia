@@ -3,6 +3,7 @@ package com.omnia.schedule;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -20,4 +21,9 @@ public interface ScheduleRepository extends JpaRepository<Schedule, UUID> {
     List<Schedule> findOverlapping(UUID userId, LocalDateTime from, LocalDateTime to);
 
     Optional<Schedule> findByIdAndUserIdAndDeletedFalse(UUID id, UUID userId);
+
+    /** 동기화: 삭제된 항목 포함 */
+    List<Schedule> findByUserId(UUID userId);
+
+    List<Schedule> findByUserIdAndUpdatedAtAfter(UUID userId, Instant since);
 }

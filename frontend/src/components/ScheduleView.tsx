@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { scheduleApi, type Schedule } from '../api/schedule'
+import { useCallback, useMemo, useState } from 'react'
+import type { Schedule } from '../api/schedule'
+import { useLiveQuery } from '../db/hooks'
+import { createSchedule, deleteSchedule, listSchedules, updateSchedule } from '../db/store'
 import { WEEKDAYS, datePart, formatDayTitle, monthGrid, today } from '../lib/date'
 import ScheduleForm from './ScheduleForm'
 import ScheduleItem from './ScheduleItem'
@@ -17,18 +19,8 @@ export default function ScheduleView({ run }: Props) {
   const [selected, setSelected] = useState(today)
   const [year, setYear] = useState(() => Number(selected.slice(0, 4)))
   const [month, setMonth] = useState(() => Number(selected.slice(5, 7)) - 1)
-  const [schedules, setSchedules] = useState<Schedule[]>([])
-
   const grid = useMemo(() => monthGrid(year, month), [year, month])
-
-  const reload = useCallback(
-    () => run(async () => setSchedules(await scheduleApi.list(grid[0], grid[grid.length - 1]))),
-    [run, grid],
-  )
-
-  useEffect(() => {
-    reload()
-  }, [reload])
+  const schedules = useLiveQuery(useCallback(() => listSchedules(grid[0], grid[grid.length - 1]), [grid])) ?? []
 
   const moveMonth = (delta: number) => {
     const d = new Date(year, month + delta, 1)
@@ -94,7 +86,7 @@ export default function ScheduleView({ run }: Props) {
         <ScheduleForm
           key={selected}
           defaultDate={selected}
-          onSubmit={(input) => run(async () => { await scheduleApi.create(input); await reload() })}
+          onSubmit={(input) => run(() => createSchedule(input))}
         />
         {daySchedules.length === 0 ? (
           <p className="muted empty">이 날은 일정이 없어요.</p>
@@ -105,8 +97,8 @@ export default function ScheduleView({ run }: Props) {
                 key={s.id}
                 schedule={s}
                 day={selected}
-                onSave={(input) => run(async () => { await scheduleApi.update(s.id, input); await reload() })}
-                onDelete={() => run(async () => { await scheduleApi.remove(s.id); await reload() })}
+                onSave={(input) => run(() => updateSchedule(s.id, input))}
+                onDelete={() => run(() => deleteSchedule(s.id))}
               />
             ))}
           </ul>

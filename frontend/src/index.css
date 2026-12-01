@@ -170,6 +170,38 @@ button.danger { color: var(--danger); }
 
 .day-panel h2 { font-size: 1.1rem; margin: 0 0 8px; }
 
+/* 동기화 상태 */
+.sync-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.sync-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--low); flex-shrink: 0; }
+.sync-badge.syncing .sync-dot { background: var(--medium); animation: pulse 1s ease-in-out infinite; }
+.sync-badge.offline .sync-dot { background: var(--muted); }
+.sync-badge.error .sync-dot { background: var(--danger); }
+.sync-text.error { color: var(--danger); }
+@keyframes pulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .sync-badge.syncing .sync-dot { animation: none; } }
+
+/* 설정 */
+.settings { display: flex; flex-direction: column; gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+.card h2 { font-size: 1.05rem; margin: 0 0 6px; }
+.card .muted { margin: 0 0 12px; line-height: 1.5; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 12px; font-size: 0.92rem; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; }
+.notice { margin: 10px 0 0; font-size: 0.9rem; color: var(--accent); }
+button:disabled { opacity: 0.5; cursor: default; }
+
 /* 마우스가 있는 기기에서만 hover 효과 (터치 기기에서 hover 가 눌린 채 남는 문제 방지) */
 @media (hover: hover) {
   .cal-day:hover { background: var(--bg); }

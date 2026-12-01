@@ -1,5 +1,3 @@
-import { request } from './client'
-
 /** 날짜/시각은 타임존 없는 로컬 시간 문자열: 'YYYY-MM-DDTHH:mm:ss' */
 export interface Schedule {
   id: string
@@ -9,8 +7,12 @@ export interface Schedule {
   endAt: string
   location: string | null
   memo: string | null
+  deleted: boolean
   createdAt: string
-  updatedAt: string
+  /** 사용자가 실제로 수정한 시각 → 충돌 시 마지막 수정 우선 */
+  editedAt: string
+  /** 서버에 저장된 시각 (아직 동기화 전이면 null) */
+  updatedAt: string | null
 }
 
 export interface ScheduleInput {
@@ -20,15 +22,4 @@ export interface ScheduleInput {
   endAt: string
   location: string | null
   memo: string | null
-}
-
-export const scheduleApi = {
-  /** from ~ to 날짜(YYYY-MM-DD, 양 끝 포함)에 걸친 일정 */
-  list: (from: string, to: string) =>
-    request<Schedule[]>(`/schedules?from=${from}&to=${to}`),
-  create: (input: ScheduleInput) =>
-    request<Schedule>('/schedules', { method: 'POST', body: JSON.stringify(input) }),
-  update: (id: string, input: ScheduleInput) =>
-    request<Schedule>(`/schedules/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
-  remove: (id: string) => request<void>(`/schedules/${id}`, { method: 'DELETE' }),
 }

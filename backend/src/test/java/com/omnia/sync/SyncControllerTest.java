@@ -1,0 +1,140 @@
+package com.omnia.sync;
+
+import com.jayway.jsonpath.JsonPath;
+import com.omnia.schedule.ScheduleRepository;
+import com.omnia.todo.TodoRepository;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+import java.util.UUID;
+
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class SyncControllerTest {
+
+    @Autowired
+    MockMvc mvc;
+    @Autowired
+    TodoRepository todoRepository;
+    @Autowired
+    ScheduleRepository scheduleRepository;
+
+    @BeforeEach
+    @AfterEach
+    void clean() {
+        todoRepository.deleteAll();
+        scheduleRepository.deleteAll();
+    }
+
+    private ResultActions sync(String json) throws Exception {
+        return mvc.perform(post("/api/sync").contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isOk());
+    }
+
+    private static String todo(String id, String title, String editedAt, boolean deleted) {
+        return """
+                {"id":"%s","title":"%s","done":false,"priority":"HIGH","deleted":%s,
+                 "createdAt":"2026-12-01T00:00:00Z","editedAt":"%s"}
+                """.formatted(id, title, deleted, editedAt);
+    }
+
+    @Test
+    void pushesNewItemsFromDeviceAndPullsEverythingOnFirstSync() throws Exception {
+        String todoId = UUID.randomUUID().toString();
+        String scheduleId = UUID.randomUUID().toString();
+
+        // REST 로 만든 항목도 첫 동기화에서 내려와야 한다
+        mvc.perform(post("/api/todos").contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"서버에서 만든 할 일\"}"))
+                .andExpect(status().isCreated());
+
+        sync("""
+                {"since":null,
+                 "todos":[%s],
+                 "schedules":[{"id":"%s","title":"오프라인 일정","allDay":true,"startAt":"2026-12-10T00:00:00",
+                               "deleted":false,"editedAt":"2026-12-01T01:00:00Z"}]}
+                """.formatted(todo(todoId, "오프라인 할 일", "2026-12-01T01:00:00Z", false), scheduleId))
+                .andExpect(jsonPath("$.serverTime").exists())
+                .andExpect(jsonPath("$.todos.length()").value(2))
+                .andExpect(jsonPath("$.todos[*].title").value(hasItem("오프라인 할 일")))
+                .andExpect(jsonPath("$.todos[*].title").value(hasItem("서버에서 만든 할 일")))
+                .andExpect(jsonPath("$.schedules[0].id").value(scheduleId))
+                .andExpect(jsonPath("$.schedules[0].endAt").value("2026-12-10T00:00:00"))
+                .andExpect(jsonPath("$.rejected.length()").value(0));
+
+        // 기기에서 만든 id 그대로 REST 로도 조회된다
+        mvc.perform(get("/api/todos/{id}", todoId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("오프라인 할 일"))
+                .andExpect(jsonPath("$.priority").value("HIGH"));
+    }
+
+    @Test
+    void lastEditWins() throws Exception {
+        String id = UUID.randomUUID().toString();
+        sync("{\"todos\":[" + todo(id, "원본", "2026-12-01T01:00:00Z", false) + "]}");
+
+        // 더 늦게 수정한 기기 → 반영
+        sync("{\"todos\":[" + todo(id, "나중 수정", "2026-12-01T03:00:00Z", false) + "]}")
+                .andExpect(jsonPath("$.todos[0].title").value("나중 수정"));
+
+        // 그보다 먼저 수정한(오프라인이던) 기기 → 무시되고 서버 최신본을 돌려받는다
+        sync("{\"since\":\"2100-01-01T00:00:00Z\",\"todos\":[" + todo(id, "옛날 수정", "2026-12-01T02:00:00Z", false) + "]}")
+                .andExpect(jsonPath("$.todos.length()").value(1))
+                .andExpect(jsonPath("$.todos[0].title").value("나중 수정"))
+                .andExpect(jsonPath("$.todos[0].editedAt").value("2026-12-01T03:00:00Z"));
+
+        mvc.perform(get("/api/todos/{id}", id)).andExpect(jsonPath("$.title").value("나중 수정"));
+    }
+
+    @Test
+    void deletionPropagates() throws Exception {
+        String id = UUID.randomUUID().toString();
+        sync("{\"todos\":[" + todo(id, "지울 것", "2026-12-01T01:00:00Z", false) + "]}");
+        sync("{\"todos\":[" + todo(id, "지울 것", "2026-12-01T02:00:00Z", true) + "]}")
+                .andExpect(jsonPath("$.todos[0].deleted").value(true));
+
+        mvc.perform(get("/api/todos/{id}", id)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/todos")).andExpect(jsonPath("$[*].id").value(not(hasItem(id))));
+    }
+
+    @Test
+    void sinceReturnsOnlyLaterChanges() throws Exception {
+        String body = sync("{\"since\":null}").andReturn().getResponse().getContentAsString();
+        String serverTime = JsonPath.read(body, "$.serverTime");
+
+        // since 이후 변경이 없으면 빈 목록 (먼 미래 since 로 확인)
+        sync("{\"since\":\"2100-01-01T00:00:00Z\"}")
+                .andExpect(jsonPath("$.todos.length()").value(0))
+                .andExpect(jsonPath("$.schedules.length()").value(0));
+
+        // 다른 기기(REST)에서 변경 → 다음 동기화에 내려온다
+        mvc.perform(post("/api/todos").contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"다른 기기\"}"));
+        sync("{\"since\":\"" + serverTime + "\"}")
+                .andExpect(jsonPath("$.todos[*].title").value(hasItem("다른 기기")));
+    }
+
+    @Test
+    void invalidItemsAreRejected() throws Exception {
+        String badTodo = UUID.randomUUID().toString();
+        String badSchedule = UUID.randomUUID().toString();
+        sync("""
+                {"todos":[%s],
+                 "schedules":[{"id":"%s","title":"거꾸로","startAt":"2026-12-10T15:00:00","endAt":"2026-12-10T14:00:00",
+                               "editedAt":"2026-12-01T01:00:00Z"}]}
+                """.formatted(todo(badTodo, " ", "2026-12-01T01:00:00Z", false), badSchedule))
+                .andExpect(jsonPath("$.rejected.length()").value(2))
+                .andExpect(jsonPath("$.todos.length()").value(0));
+    }
+}

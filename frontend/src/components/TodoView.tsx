@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
-import { todoApi, type Todo } from '../api/todo'
+import { useCallback } from 'react'
+import { useLiveQuery } from '../db/hooks'
+import { createTodo, deleteTodo, listTodos, toggleTodo, updateTodo } from '../db/store'
 import TodoForm from './TodoForm'
 import TodoItem from './TodoItem'
 
@@ -8,24 +9,16 @@ interface Props {
 }
 
 export default function TodoView({ run }: Props) {
-  const [todos, setTodos] = useState<Todo[]>([])
-  const [loading, setLoading] = useState(true)
-
-  const reload = useCallback(() => run(async () => setTodos(await todoApi.list())), [run])
-
-  useEffect(() => {
-    reload().finally(() => setLoading(false))
-  }, [reload])
-
-  const remaining = todos.filter((t) => !t.done).length
+  const todos = useLiveQuery(useCallback(() => listTodos(), []))
+  const remaining = todos?.filter((t) => !t.done).length ?? 0
 
   return (
     <>
       <p className="muted section-meta">남은 할 일 {remaining}개</p>
 
-      <TodoForm onSubmit={(input) => run(async () => { await todoApi.create(input); await reload() })} />
+      <TodoForm onSubmit={(input) => run(() => createTodo(input))} />
 
-      {loading ? (
+      {todos === undefined ? (
         <p className="muted">불러오는 중…</p>
       ) : todos.length === 0 ? (
         <p className="muted empty">할 일이 없어요. 위에서 추가해보세요.</p>
@@ -35,9 +28,9 @@ export default function TodoView({ run }: Props) {
             <TodoItem
               key={todo.id}
               todo={todo}
-              onToggle={() => run(async () => { await todoApi.toggle(todo.id); await reload() })}
-              onSave={(input) => run(async () => { await todoApi.update(todo.id, input); await reload() })}
-              onDelete={() => run(async () => { await todoApi.remove(todo.id); await reload() })}
+              onToggle={() => run(() => toggleTodo(todo.id))}
+              onSave={(input) => run(() => updateTodo(todo.id, input))}
+              onDelete={() => run(() => deleteTodo(todo.id))}
             />
           ))}
         </ul>

@@ -44,6 +44,7 @@ public class ScheduleService {
     public ScheduleDto.Response update(UUID userId, UUID id, ScheduleDto.Request req) {
         Schedule schedule = find(userId, id);
         schedule.update(req.title(), req.isAllDay(), req.startAt(), endAt(req), req.location(), req.memo());
+        schedule.markEdited();
         return ScheduleDto.Response.from(repository.saveAndFlush(schedule));
     }
 

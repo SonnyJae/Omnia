@@ -38,6 +38,16 @@ public class Todo extends BaseEntity {
         update(title, dueDate, priority, memo);
     }
 
+    /** 동기화로 들어온 신규 항목 (필드는 applySync 로 채운다) */
+    public Todo(UUID id, UUID userId) {
+        super(id, userId);
+    }
+
+    public void applySync(String title, boolean done, LocalDate dueDate, Priority priority, String memo) {
+        update(title, dueDate, priority, memo);
+        this.done = done;
+    }
+
     public void update(String title, LocalDate dueDate, Priority priority, String memo) {
         this.title = title;
         this.dueDate = dueDate;

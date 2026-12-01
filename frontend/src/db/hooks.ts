@@ -1,0 +1,28 @@
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { subscribe } from './store'
+import { syncStore } from './sync'
+
+/**
+ * 로컬 DB 조회 결과를 상태로 유지하고, 데이터가 바뀌면(기기 수정·동기화) 자동으로 다시 조회한다.
+ * query 는 useCallback 으로 고정해서 넘길 것.
+ */
+export function useLiveQuery<T>(query: () => Promise<T>): T | undefined {
+  const [data, setData] = useState<T>()
+  useEffect(() => {
+    let alive = true
+    const load = () => {
+      query().then((d) => alive && setData(d)).catch((e) => console.error('로컬 데이터 조회 실패', e))
+    }
+    load()
+    const unsubscribe = subscribe(load)
+    return () => {
+      alive = false
+      unsubscribe()
+    }
+  }, [query])
+  return data
+}
+
+export function useSyncState() {
+  return useSyncExternalStore(syncStore.subscribe, syncStore.get)
+}

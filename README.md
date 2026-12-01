@@ -73,10 +73,25 @@ npm run preview          # http://localhost:4173 (/api 프록시 동일)
 - `startAt`/`endAt`은 타임존 없는 로컬 일시(`2026-12-05T14:00:00`). `endAt` 생략 시 `startAt`과 동일.
 - 하루 종일(`allDay`) 일정은 시각이 00:00으로 정규화되며 `endAt`은 마지막 날(포함) 기준.
 
+## API (동기화)
+
+| Method | URL | 설명 |
+|---|---|---|
+| POST | `/api/sync` | 기기 변경분을 보내고 서버 변경분을 받는다 `{since, todos, schedules}` → `{serverTime, todos, schedules, rejected}` |
+
+## 오프라인 저장 · 동기화
+
+- 화면은 항상 **브라우저 IndexedDB**(`frontend/src/db/`)에서 읽고 쓴다 → 서버 없이도 동작.
+- 변경된 항목은 `dirty` 표시 후 서버 연결 시 `POST /api/sync` 한 번으로 올리고/받는다.
+  실행 시점: 앱 시작, 변경 직후(0.8초 디바운스), 온라인 복귀, 앱으로 돌아왔을 때, 1분마다.
+- 충돌은 **마지막 수정 우선**: `editedAt`(사용자가 실제로 수정한 기기 시각)이 늦은 쪽이 남는다.
+  `updatedAt`(서버 저장 시각)은 "어디까지 받았는지"(`since`) 커서로만 쓴다.
+- 새 항목 id는 기기에서 UUID로 만든다. 삭제는 `deleted=true`로 다른 기기에 전파된다.
+- 설정 탭에서 JSON 내보내기/불러오기. 불러온 항목도 같은 규칙(마지막 수정 우선)으로 합쳐지고 다음 동기화 때 서버에 반영된다.
+
 ## 설계 메모
 
-- 모든 항목은 `id(UUID)`, `userId`, `createdAt`, `updatedAt`, `deleted`를 가진다 (`BaseEntity`).
-  이후 오프라인 저장·JSON 내보내기/병합·서버 동기화의 기준.
+- 모든 항목은 `id(UUID)`, `userId`, `createdAt`, `updatedAt`, `editedAt`, `deleted`를 가진다 (`BaseEntity`).
 - 로그인 전까지는 `CurrentUser.ID` 고정 사용자로 동작.
 - 스키마는 MVP 동안 `ddl-auto: update`, 안정화되면 Flyway로 전환.
 
@@ -86,5 +101,5 @@ npm run preview          # http://localhost:4173 (/api 프록시 동일)
 - [x] 2. Todo CRUD + 메모
 - [x] 3. 일정 CRUD + 메모, 캘린더 뷰
 - [x] 4. 반응형 다듬기 + PWA (모바일 홈 화면 설치)
-- [ ] 5. 로그인
-- [ ] 6. 오프라인 저장(IndexedDB) + 동기화, JSON 내보내기/불러오기
+- [x] 5. 오프라인 저장(IndexedDB) + 동기화, JSON 내보내기/불러오기
+- [ ] 6. 로그인 (후순위)

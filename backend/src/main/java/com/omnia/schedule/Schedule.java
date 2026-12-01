@@ -45,6 +45,11 @@ public class Schedule extends BaseEntity {
         update(title, allDay, startAt, endAt, location, memo);
     }
 
+    /** 동기화로 들어온 신규 항목 (필드는 update 로 채운다) */
+    public Schedule(UUID id, UUID userId) {
+        super(id, userId);
+    }
+
     public void update(String title, boolean allDay, LocalDateTime startAt, LocalDateTime endAt,
                        String location, String memo) {
         this.title = title;
