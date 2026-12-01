@@ -1,0 +1,122 @@
+import { useId, useState, type FormEvent } from 'react'
+import { STATUS_LABEL, STATUS_ORDER, type AssignmentInput, type AssignmentStatus } from '../api/assignment'
+import type { Priority } from '../api/todo'
+import { today } from '../lib/date'
+
+interface Props {
+  initial?: AssignmentInput
+  /** 자동완성용 지시자 목록 */
+  requesters: string[]
+  submitLabel?: string
+  onSubmit: (input: AssignmentInput) => Promise<void> | void
+  onCancel?: () => void
+}
+
+const empty = (): AssignmentInput => ({
+  title: '', requester: '', assignedDate: today(), dueDate: null, dueTime: null,
+  status: 'RECEIVED', priority: 'MEDIUM', instructions: null, result: null,
+})
+
+export default function AssignmentForm({ initial, requesters, submitLabel = '추가', onSubmit, onCancel }: Props) {
+  const [form, setForm] = useState<AssignmentInput>(() => initial ?? empty())
+  const [showMore, setShowMore] = useState(Boolean(initial?.instructions || initial?.result))
+  const listId = useId()
+
+  const set = (patch: Partial<AssignmentInput>) => setForm((f) => ({ ...f, ...patch }))
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!form.title.trim() || !form.requester.trim()) return
+    await onSubmit({
+      ...form,
+      title: form.title.trim(),
+      requester: form.requester.trim(),
+      dueTime: form.dueDate ? form.dueTime?.slice(0, 5) || null : null,
+      instructions: form.instructions?.trim() || null,
+      result: form.result?.trim() || null,
+    })
+    if (!onCancel) {
+      setForm(empty())
+      setShowMore(false)
+    }
+  }
+
+  return (
+    <form className="todo-form" onSubmit={handleSubmit}>
+      <input
+        className="title-input"
+        placeholder="지시받은 업무 (무엇을)"
+        value={form.title}
+        onChange={(e) => set({ title: e.target.value })}
+        autoFocus={Boolean(onCancel)}
+      />
+      <div className="form-row">
+        <span className="field-label wide">지시자</span>
+        <input
+          className="grow"
+          placeholder="누가 (예: 김팀장)"
+          list={listId}
+          value={form.requester}
+          onChange={(e) => set({ requester: e.target.value })}
+        />
+        <datalist id={listId}>
+          {requesters.map((r) => <option key={r} value={r} />)}
+        </datalist>
+        <span className="field-label wide">지시일</span>
+        <input type="date" required value={form.assignedDate} onChange={(e) => set({ assignedDate: e.target.value })} />
+      </div>
+      <div className="form-row">
+        <span className="field-label wide">기한</span>
+        <input type="date" value={form.dueDate ?? ''} onChange={(e) => set({ dueDate: e.target.value || null })} />
+        {form.dueDate && (
+          <input
+            type="time"
+            value={form.dueTime?.slice(0, 5) ?? ''}
+            onChange={(e) => set({ dueTime: e.target.value || null })}
+            aria-label="기한 시각 (선택)"
+          />
+        )}
+        <select value={form.priority} onChange={(e) => set({ priority: e.target.value as Priority })} aria-label="우선순위">
+          <option value="HIGH">높음</option>
+          <option value="MEDIUM">보통</option>
+          <option value="LOW">낮음</option>
+        </select>
+        <select
+          value={form.status}
+          onChange={(e) => {
+            const status = e.target.value as AssignmentStatus
+            set({ status })
+            if (status === 'DONE') setShowMore(true) // 완료하면 처리 결과를 적을 수 있게
+          }}
+          aria-label="상태"
+        >
+          {STATUS_ORDER.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+        </select>
+      </div>
+      <div className="form-row">
+        <button type="button" className="ghost" onClick={() => setShowMore((v) => !v)}>
+          {showMore ? '내용·결과 닫기' : '지시 내용·처리 결과'}
+        </button>
+        <span className="spacer" />
+        {onCancel && <button type="button" className="ghost" onClick={onCancel}>취소</button>}
+        <button type="submit" className="primary">{submitLabel}</button>
+      </div>
+      {showMore && (
+        <>
+          <textarea
+            placeholder="지시 내용 (어떻게) — 마크다운 가능"
+            rows={4}
+            value={form.instructions ?? ''}
+            onChange={(e) => set({ instructions: e.target.value })}
+          />
+          <textarea
+            placeholder="처리 결과 (어떻게 처리했는지)"
+            rows={3}
+            value={form.result ?? ''}
+            onChange={(e) => set({ result: e.target.value })}
+          />
+        </>
+      )}
+    </form>
+  )
+}

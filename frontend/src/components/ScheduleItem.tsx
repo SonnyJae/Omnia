@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Schedule, ScheduleInput } from '../api/schedule'
 import { datePart, timePart } from '../lib/date'
+import Markdown from './Markdown'
 import ScheduleForm from './ScheduleForm'
 
 interface Props {
@@ -62,7 +63,7 @@ export default function ScheduleItem({ schedule, day, onSave, onDelete }: Props)
       {open && hasDetail && (
         <div className="memo">
           {schedule.location && <div>📍 {schedule.location}</div>}
-          {schedule.memo && <pre className="memo-text">{schedule.memo}</pre>}
+          {schedule.memo && <Markdown text={schedule.memo} className="memo-text" />}
         </div>
       )}
     </li>

@@ -1,18 +1,28 @@
+import type { Assignment } from './assignment'
 import { request } from './client'
+import type { Note } from './note'
 import type { Schedule } from './schedule'
 import type { Todo } from './todo'
 
-export interface SyncRequest {
-  /** 지난 동기화 응답의 serverTime (처음이면 null → 전체) */
-  since: string | null
+/** 동기화 대상 항목 종류 (IndexedDB 저장소 이름 = 동기화 API 필드 이름) */
+export interface SyncItems {
   todos: Todo[]
   schedules: Schedule[]
+  assignments: Assignment[]
+  notes: Note[]
 }
 
-export interface SyncResponse {
+export type Kind = keyof SyncItems
+
+export const KINDS: Kind[] = ['todos', 'schedules', 'assignments', 'notes']
+
+export interface SyncRequest extends SyncItems {
+  /** 지난 동기화 응답의 serverTime (처음이면 null → 전체) */
+  since: string | null
+}
+
+export interface SyncResponse extends SyncItems {
   serverTime: string
-  todos: Todo[]
-  schedules: Schedule[]
   /** 서버 검증 실패로 반영되지 않은 항목 id */
   rejected: string[]
 }

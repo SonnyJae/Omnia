@@ -1,6 +1,8 @@
 package com.omnia.sync;
 
 import com.jayway.jsonpath.JsonPath;
+import com.omnia.assignment.AssignmentRepository;
+import com.omnia.note.NoteRepository;
 import com.omnia.schedule.ScheduleRepository;
 import com.omnia.todo.TodoRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -30,12 +32,64 @@ class SyncControllerTest {
     TodoRepository todoRepository;
     @Autowired
     ScheduleRepository scheduleRepository;
+    @Autowired
+    AssignmentRepository assignmentRepository;
+    @Autowired
+    NoteRepository noteRepository;
 
     @BeforeEach
     @AfterEach
     void clean() {
         todoRepository.deleteAll();
         scheduleRepository.deleteAll();
+        assignmentRepository.deleteAll();
+        noteRepository.deleteAll();
+    }
+
+    @Test
+    void assignmentRoundTripAndLastEditWins() throws Exception {
+        String id = UUID.randomUUID().toString();
+        String base = """
+                {"id":"%s","title":"매출 보고서","requester":" 김팀장 ","assignedDate":"2026-12-01",
+                 "dueDate":"2026-12-05","dueTime":"18:00:00","status":"%s","priority":"HIGH",
+                 "instructions":"- 엑셀 첨부","result":%s,"deleted":false,"editedAt":"%s"}
+                """;
+        sync("{\"assignments\":[" + base.formatted(id, "IN_PROGRESS", "null", "2026-12-01T01:00:00Z") + "]}")
+                .andExpect(jsonPath("$.assignments[0].requester").value("김팀장"))
+                .andExpect(jsonPath("$.assignments[0].dueTime").value("18:00:00"))
+                .andExpect(jsonPath("$.assignments[0].status").value("IN_PROGRESS"));
+
+        sync("{\"assignments\":[" + base.formatted(id, "DONE", "\"메일로 보고\"", "2026-12-01T02:00:00Z") + "]}")
+                .andExpect(jsonPath("$.assignments[0].status").value("DONE"))
+                .andExpect(jsonPath("$.assignments[0].result").value("메일로 보고"));
+
+        // 지시자 없음 → 거부
+        String bad = UUID.randomUUID().toString();
+        sync("""
+                {"assignments":[{"id":"%s","title":"x","requester":"","assignedDate":"2026-12-01","editedAt":"2026-12-01T01:00:00Z"}]}
+                """.formatted(bad))
+                .andExpect(jsonPath("$.rejected[0]").value(bad));
+    }
+
+    @Test
+    void noteTagsAreNormalized() throws Exception {
+        String id = UUID.randomUUID().toString();
+        sync("""
+                {"notes":[{"id":"%s","title":"","content":"# 회의록\\n- [ ] 할 것","pinned":true,
+                           "tags":[" 업무 ","#회의","업무",""],"deleted":false,"editedAt":"2026-12-01T01:00:00Z"}]}
+                """.formatted(id))
+                .andExpect(jsonPath("$.notes[0].title").doesNotExist())
+                .andExpect(jsonPath("$.notes[0].pinned").value(true))
+                .andExpect(jsonPath("$.notes[0].tags.length()").value(2))
+                .andExpect(jsonPath("$.notes[0].tags[0]").value("업무"))
+                .andExpect(jsonPath("$.notes[0].tags[1]").value("회의"));
+
+        // 제목·내용 모두 비면 거부
+        String empty = UUID.randomUUID().toString();
+        sync("""
+                {"notes":[{"id":"%s","title":" ","content":"","editedAt":"2026-12-01T01:00:00Z"}]}
+                """.formatted(empty))
+                .andExpect(jsonPath("$.rejected[0]").value(empty));
     }
 
     private ResultActions sync(String json) throws Exception {

@@ -1,4 +1,3 @@
-import { useCallback } from 'react'
 import { useLiveQuery } from '../db/hooks'
 import { createTodo, deleteTodo, listTodos, toggleTodo, updateTodo } from '../db/store'
 import TodoForm from './TodoForm'
@@ -9,7 +8,7 @@ interface Props {
 }
 
 export default function TodoView({ run }: Props) {
-  const todos = useLiveQuery(useCallback(() => listTodos(), []))
+  const todos = useLiveQuery(listTodos)
   const remaining = todos?.filter((t) => !t.done).length ?? 0
 
   return (

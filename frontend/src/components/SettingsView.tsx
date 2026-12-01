@@ -33,7 +33,8 @@ export default function SettingsView({ run }: Props) {
     a.click()
     URL.revokeObjectURL(url)
     const live = (xs: { deleted: boolean }[]) => xs.filter((x) => !x.deleted).length
-    setMessage(`내보냈어요: 할 일 ${live(data.todos)}개, 일정 ${live(data.schedules)}개`)
+    setMessage(`내보냈어요: 할 일 ${live(data.todos)}개, 일정 ${live(data.schedules)}개, `
+      + `업무 ${live(data.assignments)}개, 메모 ${live(data.notes)}개`)
   })
 
   const handleImport = (e: ChangeEvent<HTMLInputElement>) => {
@@ -79,7 +80,7 @@ export default function SettingsView({ run }: Props) {
       <section className="card">
         <h2>백업</h2>
         <p className="muted">
-          이 기기의 할 일·일정을 JSON 파일로 저장하거나 불러와요.
+          이 기기의 할 일·업무·일정·메모를 JSON 파일로 저장하거나 불러와요.
           불러오면 같은 항목은 더 나중에 수정된 쪽이 남고, 다음 동기화 때 서버에도 반영돼요.
         </p>
         <div className="form-row">

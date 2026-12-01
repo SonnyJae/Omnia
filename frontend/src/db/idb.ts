@@ -1,8 +1,8 @@
 // 최소한의 IndexedDB 래퍼 (외부 의존성 없음)
 const DB_NAME = 'omnia'
-const DB_VERSION = 1
+const DB_VERSION = 2 // v2: assignments, notes 추가
 
-export type StoreName = 'todos' | 'schedules' | 'meta'
+export type StoreName = 'todos' | 'schedules' | 'assignments' | 'notes' | 'meta'
 
 let dbPromise: Promise<IDBDatabase> | null = null
 
@@ -12,8 +12,9 @@ export function openDb(): Promise<IDBDatabase> {
     req.onupgradeneeded = () => {
       const db = req.result
       // 스키마를 바꾸면 DB_VERSION 을 올리고 여기서 이전 버전 → 새 버전 변환
-      if (!db.objectStoreNames.contains('todos')) db.createObjectStore('todos', { keyPath: 'id' })
-      if (!db.objectStoreNames.contains('schedules')) db.createObjectStore('schedules', { keyPath: 'id' })
+      for (const name of ['todos', 'schedules', 'assignments', 'notes']) {
+        if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: 'id' })
+      }
       if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'key' })
     }
     req.onsuccess = () => resolve(req.result)

@@ -60,7 +60,7 @@ export async function syncNow(): Promise<void> {
   try {
     const pending = await getPending()
     const since = await getMeta<string>('since')
-    const res = await syncApi.sync({ since, ...pending })
+    const res = await syncApi.sync({ ...pending, since })
     await applySyncResult(pending, res)
     if (res.rejected.length) console.warn('서버에서 거부된 항목', res.rejected)
     setState({ status: 'idle', error: null, lastSyncedAt: await getMeta<string>('lastSyncedAt') })

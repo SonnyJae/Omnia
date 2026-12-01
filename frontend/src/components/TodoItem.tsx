@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Todo, TodoInput } from '../api/todo'
+import Markdown from './Markdown'
 import TodoForm from './TodoForm'
 
 interface Props {
@@ -54,7 +55,7 @@ export default function TodoItem({ todo, onToggle, onSave, onDelete }: Props) {
           <button className="ghost small danger" onClick={onDelete}>삭제</button>
         </div>
       </div>
-      {memoOpen && todo.memo && <pre className="memo">{todo.memo}</pre>}
+      {memoOpen && todo.memo && <div className="memo"><Markdown text={todo.memo} /></div>}
     </li>
   )
 }
