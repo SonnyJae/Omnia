@@ -20,7 +20,8 @@
 ```
 omnia/
 ├─ backend/                 # Spring Boot 4 + JPA + PostgreSQL (Java 21+)
-├─ frontend/                # React + TypeScript + Vite (웹·PWA, 데스크톱 앱 화면 공용)
+├─ frontend/                # React + TypeScript + Vite (웹·PWA, 데스크톱·모바일 앱 화면 공용)
+│   └─ android/             # Capacitor 안드로이드 앱 (APK)
 ├─ desktop/                 # Electron 설치형 앱 (Windows)
 ├─ docker-compose.yml       # 개발용 로컬 PostgreSQL
 └─ docker-compose.prod.yml  # 운영 배포 (DB + 백엔드 + nginx)
@@ -56,6 +57,13 @@ cd desktop && npm install && npm run dist   # desktop/release/Omnia-Setup-*.exe,
 
 서버 없이 로컬 전용으로 쓰거나, 설정에서 동기화 서버 주소를 넣어 다른 기기와 맞춘다. 폐쇄망 반입 시 백업 JSON으로 시작.
 자세한 내용은 **[docs/desktop.md](docs/desktop.md)**.
+
+### 모바일 오프라인 (서버 없이)
+
+- **안드로이드:** GitHub Actions *Build Android APK* 가 만든 APK 를 받아 설치 (Capacitor, `frontend/android/`)
+- **아이폰:** `https://sonnyjae.github.io/Omnia/` 를 사파리로 열고 홈 화면에 추가 (PWA, GitHub Pages 자동 배포)
+
+둘 다 기본 로컬 전용, 백업은 JSON 내보내기/불러오기. 자세한 내용은 **[docs/mobile.md](docs/mobile.md)**.
 
 ### 운영 배포 (집 PC + Tailscale, 무료)
 

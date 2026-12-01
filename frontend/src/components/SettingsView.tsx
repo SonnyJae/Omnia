@@ -3,8 +3,11 @@ import { useSyncState, useTheme } from '../db/hooks'
 import { setTheme, type ThemePref } from '../lib/theme'
 import { syncLabel, syncNow, testServer, updateSyncConfig } from '../db/sync'
 import { exportToFile, importFromFile, importMessage } from '../lib/backup'
-import { isDesktop } from '../lib/platform'
+import { isNative, isStandalone } from '../lib/platform'
 import { canSync } from '../lib/syncConfig'
+
+// 안드로이드 파일 선택기는 .json 을 다른 형식으로 인식해 회색 처리하는 경우가 있어 앱에서는 거르지 않음
+const jsonAccept = isNative ? undefined : 'application/json,.json'
 
 interface Props {
   run: (fn: () => Promise<void>) => Promise<void>
@@ -84,10 +87,10 @@ export default function SettingsView({ run }: Props) {
         <h2>동기화</h2>
         <p className="muted">
           데이터는 이 기기에 먼저 저장돼요. 동기화를 켜면 같은 서버에 연결된 모든 기기가 자동으로 같은 데이터를 가져요.
-          {isDesktop && ' 폐쇄망처럼 서버에 연결할 수 없는 곳에서는 끄고(로컬 전용) 쓰면 돼요.'}
+          {isStandalone && ' 폐쇄망처럼 서버에 연결할 수 없는 곳에서는 끄고(로컬 전용) 쓰면 돼요.'}
         </p>
 
-        {isDesktop ? (
+        {isStandalone ? (
           <form className="server-form" onSubmit={handleSaveServer}>
             <label className="field-label block" htmlFor="server-url">동기화 서버 주소</label>
             <div className="form-row">
@@ -142,7 +145,7 @@ export default function SettingsView({ run }: Props) {
         <dl className="kv">
           <dt>상태</dt>
           <dd className={`sync-text ${sync.status}`}>{syncLabel(sync)}</dd>
-          {isDesktop && (
+          {isStandalone && (
             <>
               <dt>서버</dt>
               <dd className="break">{sync.config.serverUrl || '없음 (로컬 전용)'}</dd>
@@ -173,7 +176,7 @@ export default function SettingsView({ run }: Props) {
         <div className="form-row">
           <button className="ghost" onClick={handleExport}>JSON 내보내기</button>
           <button className="ghost" onClick={() => fileInput.current?.click()}>JSON 불러오기</button>
-          <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={handleImport} />
+          <input ref={fileInput} type="file" accept={jsonAccept} hidden onChange={handleImport} />
         </div>
         {message && <p className="notice break">{message}</p>}
       </section>
