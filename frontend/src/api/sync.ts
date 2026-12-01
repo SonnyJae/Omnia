@@ -28,6 +28,7 @@ export interface SyncResponse extends SyncItems {
 }
 
 export const syncApi = {
-  sync: (body: SyncRequest) =>
-    request<SyncResponse>('/sync', { method: 'POST', body: JSON.stringify(body) }),
+  /** @param base 서버 주소 ('' 이면 같은 주소) */
+  sync: (body: SyncRequest, base = '') =>
+    request<SyncResponse>('/sync', { method: 'POST', body: JSON.stringify(body) }, base),
 }

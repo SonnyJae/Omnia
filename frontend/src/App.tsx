@@ -7,8 +7,10 @@ import SettingsView from './components/SettingsView'
 import SyncBadge from './components/SyncBadge'
 import TodayView from './components/TodayView'
 import TodoView from './components/TodoView'
+import { useTheme } from './db/hooks'
 import { startSync } from './db/sync'
 import type { NavTarget, Tab } from './lib/nav'
+import { toggleTheme } from './lib/theme'
 
 /** 하단(모바일)/상단 탭. 검색·설정은 헤더 아이콘으로 */
 const TABS: { key: Tab; label: string }[] = [
@@ -29,6 +31,7 @@ export default function App() {
   const [nav, setNav] = useState<NavTarget & { seq: number }>({ tab: 'today', seq: 0 })
   const [error, setError] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
+  const theme = useTheme()
   const tab = nav.tab
 
   useEffect(() => startSync(), [])
@@ -87,6 +90,14 @@ export default function App() {
             </button>
           ))}
         </nav>
+        <button
+          className="ghost icon-btn"
+          onClick={toggleTheme}
+          aria-label={theme.dark ? '라이트 모드로' : '다크 모드로'}
+          title={theme.dark ? '라이트 모드로' : '다크 모드로'}
+        >
+          {theme.dark ? '☀️' : '🌙'}
+        </button>
         <button
           className={`ghost icon-btn ${tab === 'search' ? 'active' : ''}`}
           onClick={() => go({ tab: 'search' })}

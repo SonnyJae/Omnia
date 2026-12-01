@@ -1,7 +1,10 @@
-import { useRef, useState, type ChangeEvent } from 'react'
-import { useSyncState } from '../db/hooks'
-import { exportAll, importAll } from '../db/store'
-import { syncLabel, syncNow } from '../db/sync'
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useSyncState, useTheme } from '../db/hooks'
+import { setTheme, type ThemePref } from '../lib/theme'
+import { syncLabel, syncNow, testServer, updateSyncConfig } from '../db/sync'
+import { exportToFile, importFromFile, importMessage } from '../lib/backup'
+import { isDesktop } from '../lib/platform'
+import { canSync } from '../lib/syncConfig'
 
 interface Props {
   run: (fn: () => Promise<void>) => Promise<void>
@@ -12,83 +15,167 @@ function formatDateTime(iso: string | null) {
   return new Date(iso).toLocaleString('ko-KR', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
-function backupFileName() {
-  const d = new Date()
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `omnia-backup-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.json`
-}
+const THEME_OPTIONS: { value: ThemePref; label: string }[] = [
+  { value: 'system', label: '🖥 시스템 설정 따름' },
+  { value: 'light', label: '☀️ 라이트' },
+  { value: 'dark', label: '🌙 다크' },
+]
 
 export default function SettingsView({ run }: Props) {
   const sync = useSyncState()
+  const theme = useTheme()
   const fileInput = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const [serverDraft, setServerDraft] = useState(sync.config.serverUrl)
+  const [testResult, setTestResult] = useState<{ ok: boolean; text: string } | null>(null)
+  const [testing, setTesting] = useState(false)
+
+  const active = canSync(sync.config)
 
   const handleExport = () => run(async () => {
-    const data = await exportAll()
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = backupFileName()
-    a.click()
-    URL.revokeObjectURL(url)
+    const { data, savedPath } = await exportToFile()
+    if (savedPath === null) return // 저장 취소
     const live = (xs: { deleted: boolean }[]) => xs.filter((x) => !x.deleted).length
-    setMessage(`내보냈어요: 할 일 ${live(data.todos)}개, 일정 ${live(data.schedules)}개, `
-      + `업무 ${live(data.assignments)}개, 메모 ${live(data.notes)}개`)
+    const counts = `할 일 ${live(data.todos)}개, 일정 ${live(data.schedules)}개, 업무 ${live(data.assignments)}개, 메모 ${live(data.notes)}개`
+    setMessage(savedPath ? `저장했어요 (${counts}): ${savedPath}` : `내보냈어요: ${counts}`)
   })
 
   const handleImport = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = '' // 같은 파일을 다시 고를 수 있도록
     if (!file) return
-    run(async () => {
-      let data: unknown
-      try {
-        data = JSON.parse(await file.text())
-      } catch {
-        throw new Error('JSON 파일을 읽을 수 없습니다.')
-      }
-      const r = await importAll(data)
-      setMessage(`불러왔어요: 새 항목 ${r.added}개, 갱신 ${r.updated}개, 건너뜀 ${r.skipped}개`)
-    })
+    run(async () => setMessage(importMessage(await importFromFile(file))))
+  }
+
+  const handleTest = async () => {
+    setTesting(true)
+    setTestResult(null)
+    const r = await testServer(serverDraft)
+    setTestResult(r.ok ? { ok: true, text: '연결 성공! 저장하면 동기화를 시작해요.' } : { ok: false, text: r.message })
+    setTesting(false)
+  }
+
+  const handleSaveServer = (e: FormEvent) => {
+    e.preventDefault()
+    run(() => updateSyncConfig({ enabled: serverDraft.trim() !== '', serverUrl: serverDraft }))
   }
 
   return (
     <div className="settings">
       <section className="card">
-        <h2>동기화</h2>
-        <p className="muted">
-          데이터는 이 기기에 먼저 저장되고, 서버에 연결되면 자동으로 동기화돼요.
-          오프라인에서도 그대로 사용할 수 있어요.
-        </p>
-        <dl className="kv">
-          <dt>상태</dt>
-          <dd className={`sync-text ${sync.status}`}>{syncLabel(sync)}</dd>
-          <dt>서버 반영 대기</dt>
-          <dd>{sync.pending}개</dd>
-          <dt>마지막 동기화</dt>
-          <dd>{formatDateTime(sync.lastSyncedAt)}</dd>
-        </dl>
-        {sync.error && <p className="error">{sync.error}</p>}
-        <div className="form-row">
-          <button className="primary" onClick={() => void syncNow()} disabled={sync.status === 'syncing'}>
-            지금 동기화
-          </button>
+        <h2>화면 테마</h2>
+        <p className="muted">이 기기에만 적용돼요. 헤더의 🌙/☀️ 버튼으로도 바로 바꿀 수 있어요.</p>
+        <div className="segmented" role="radiogroup" aria-label="화면 테마">
+          {THEME_OPTIONS.map((o) => (
+            <button
+              key={o.value}
+              role="radio"
+              aria-checked={theme.pref === o.value}
+              className={theme.pref === o.value ? 'active' : ''}
+              onClick={() => setTheme(o.value)}
+            >
+              {o.label}
+            </button>
+          ))}
         </div>
       </section>
 
       <section className="card">
-        <h2>백업</h2>
+        <h2>동기화</h2>
         <p className="muted">
-          이 기기의 할 일·업무·일정·메모를 JSON 파일로 저장하거나 불러와요.
-          불러오면 같은 항목은 더 나중에 수정된 쪽이 남고, 다음 동기화 때 서버에도 반영돼요.
+          데이터는 이 기기에 먼저 저장돼요. 동기화를 켜면 같은 서버에 연결된 모든 기기가 자동으로 같은 데이터를 가져요.
+          {isDesktop && ' 폐쇄망처럼 서버에 연결할 수 없는 곳에서는 끄고(로컬 전용) 쓰면 돼요.'}
+        </p>
+
+        {isDesktop ? (
+          <form className="server-form" onSubmit={handleSaveServer}>
+            <label className="field-label block" htmlFor="server-url">동기화 서버 주소</label>
+            <div className="form-row">
+              <input
+                id="server-url"
+                className="grow"
+                placeholder="예: https://내PC이름.tailnet.ts.net (비우면 로컬 전용)"
+                value={serverDraft}
+                onChange={(e) => {
+                  setServerDraft(e.target.value)
+                  setTestResult(null)
+                }}
+                inputMode="url"
+                autoComplete="off"
+                spellCheck={false}
+              />
+            </div>
+            <div className="form-row">
+              <button type="button" className="ghost" onClick={handleTest} disabled={!serverDraft.trim() || testing}>
+                {testing ? '확인 중…' : '연결 테스트'}
+              </button>
+              <span className="spacer" />
+              {sync.config.serverUrl && (
+                <button
+                  type="button"
+                  className="ghost danger"
+                  onClick={() => {
+                    setServerDraft('')
+                    run(() => updateSyncConfig({ enabled: false, serverUrl: '' }))
+                  }}
+                >
+                  로컬 전용으로
+                </button>
+              )}
+              <button type="submit" className="primary" disabled={serverDraft.trim() === sync.config.serverUrl && active}>
+                저장
+              </button>
+            </div>
+            {testResult && <p className={testResult.ok ? 'notice' : 'error'}>{testResult.text}</p>}
+          </form>
+        ) : (
+          <label className="check toggle-row">
+            <input
+              type="checkbox"
+              checked={sync.config.enabled}
+              onChange={(e) => run(() => updateSyncConfig({ ...sync.config, enabled: e.target.checked }))}
+            />
+            이 주소의 서버와 동기화
+          </label>
+        )}
+
+        <dl className="kv">
+          <dt>상태</dt>
+          <dd className={`sync-text ${sync.status}`}>{syncLabel(sync)}</dd>
+          {isDesktop && (
+            <>
+              <dt>서버</dt>
+              <dd className="break">{sync.config.serverUrl || '없음 (로컬 전용)'}</dd>
+            </>
+          )}
+          <dt>서버 반영 대기</dt>
+          <dd>{sync.pending}개{!active && sync.pending > 0 && ' (동기화를 켜면 올라가요)'}</dd>
+          <dt>마지막 동기화</dt>
+          <dd>{formatDateTime(sync.lastSyncedAt)}</dd>
+        </dl>
+        {sync.error && <p className="error">{sync.error}</p>}
+        {active && (
+          <div className="form-row">
+            <button className="primary" onClick={() => void syncNow()} disabled={sync.status === 'syncing'}>
+              지금 동기화
+            </button>
+          </div>
+        )}
+      </section>
+
+      <section className="card">
+        <h2>백업 · 데이터 옮기기</h2>
+        <p className="muted">
+          할 일·업무·일정·메모 전체를 JSON 파일로 저장하거나 불러와요.
+          폐쇄망 PC로 반입할 때는 이 파일을 함께 가져가서 불러오면 그 상태에서 시작할 수 있어요.
+          불러오면 같은 항목은 더 나중에 수정된 쪽이 남아요.
         </p>
         <div className="form-row">
           <button className="ghost" onClick={handleExport}>JSON 내보내기</button>
           <button className="ghost" onClick={() => fileInput.current?.click()}>JSON 불러오기</button>
           <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={handleImport} />
         </div>
-        {message && <p className="notice">{message}</p>}
+        {message && <p className="notice break">{message}</p>}
       </section>
     </div>
   )

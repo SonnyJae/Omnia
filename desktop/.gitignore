@@ -1,0 +1,5 @@
+node_modules/
+# 빌드 시 frontend/dist 를 복사해 오는 폴더
+app/
+# 설치 파일 출력
+release/

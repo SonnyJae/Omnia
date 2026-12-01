@@ -1,0 +1,45 @@
+{
+  "name": "omnia-desktop",
+  "productName": "Omnia",
+  "version": "0.1.0",
+  "description": "Omnia 개인 수첩 - 설치형 데스크톱 앱",
+  "author": "Omnia",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "prepare-app": "node scripts/prepare-app.mjs",
+    "start": "npm run prepare-app && electron .",
+    "dist": "npm run prepare-app && electron-builder --win nsis portable"
+  },
+  "build": {
+    "appId": "com.omnia.desktop",
+    "productName": "Omnia",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "app/**/*",
+      "build/icon.png"
+    ],
+    "win": {
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Omnia",
+      "artifactName": "Omnia-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Omnia-Portable-${version}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  }
+}

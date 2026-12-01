@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { subscribe } from './store'
+import { themeStore, type ThemePref } from '../lib/theme'
 import { syncStore } from './sync'
 
 /**
@@ -25,4 +26,11 @@ export function useLiveQuery<T>(query: () => Promise<T>): T | undefined {
 
 export function useSyncState() {
   return useSyncExternalStore(syncStore.subscribe, syncStore.get)
+}
+
+/** 테마 설정과 실제 다크 여부 */
+export function useTheme(): { pref: ThemePref; dark: boolean } {
+  const snapshot = useSyncExternalStore(themeStore.subscribe, themeStore.get)
+  const [pref, mode] = snapshot.split(':') as [ThemePref, string]
+  return { pref, dark: mode === 'dark' }
 }

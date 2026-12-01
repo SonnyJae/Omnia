@@ -179,6 +179,8 @@ export interface TodayData {
   /** 내일부터 7일 */
   upcoming: CalendarData
   pinnedNotes: Note[]
+  /** 기기에 데이터가 하나도 없음 (첫 실행) */
+  empty: boolean
 }
 
 export async function loadToday(): Promise<TodayData> {
@@ -186,8 +188,8 @@ export async function loadToday(): Promise<TodayData> {
   const tomorrow = addDays(today, 1)
   const weekEnd = addDays(today, 7)
 
-  const [assignments, todos, todayCal, upcoming, notes] = await Promise.all([
-    listAssignments(), listTodos(), listCalendar(today, today), listCalendar(tomorrow, weekEnd), listNotes(),
+  const [assignments, todos, todayCal, upcoming, notes, empty] = await Promise.all([
+    listAssignments(), listTodos(), listCalendar(today, today), listCalendar(tomorrow, weekEnd), listNotes(), isLocalEmpty(),
   ])
   const open = assignments.filter((a) => a.status !== 'DONE')
   const openTodos = todos.filter((t) => !t.done)
@@ -205,6 +207,7 @@ export async function loadToday(): Promise<TodayData> {
       todos: upcoming.todos.filter((t) => !t.done),
     },
     pinnedNotes: notes.filter((n) => n.pinned),
+    empty,
   }
 }
 
@@ -259,6 +262,30 @@ export async function getPending(): Promise<SyncItems> {
 export async function countPending(): Promise<number> {
   const p = await getPending()
   return KINDS.reduce((n, k) => n + p[k].length, 0)
+}
+
+/** 기기에 저장된 항목이 하나도 없는지 (삭제된 항목 포함) — 첫 실행 안내용 */
+export async function isLocalEmpty(): Promise<boolean> {
+  const counts = await Promise.all(KINDS.map((k) => getAll(k).then((xs) => xs.length)))
+  return counts.every((n) => n === 0)
+}
+
+/**
+ * 다른 서버로 바꿀 때: 받은 위치(since)를 지우고 모든 항목을 '보낼 것'으로 표시
+ * → 다음 동기화 때 새 서버로 전부 올리고 새 서버 데이터를 전부 받아 합친다.
+ */
+export async function resetForNewServer() {
+  await transaction([...KINDS, 'meta'], 'readwrite', async (tx) => {
+    for (const kind of KINDS) {
+      const store = tx.objectStore(kind)
+      const all = await promisify(store.getAll() as IDBRequest<Local<{ id: string }>[]>)
+      for (const item of all) await promisify(store.put({ ...item, dirty: 1 }))
+    }
+    const meta = tx.objectStore('meta')
+    await promisify(meta.delete('since'))
+    await promisify(meta.delete('lastSyncedAt'))
+  })
+  notify(false)
 }
 
 export async function getMeta<T>(key: string): Promise<T | null> {

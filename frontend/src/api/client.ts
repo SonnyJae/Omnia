@@ -7,8 +7,11 @@ export class ApiError extends Error {
   }
 }
 
-export async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api${path}`, {
+/**
+ * @param base 서버 주소 ('' 이면 지금 연 주소와 같은 서버). 예: 'https://omnia.example.ts.net'
+ */
+export async function request<T>(path: string, init?: RequestInit, base = ''): Promise<T> {
+  const res = await fetch(`${base}/api${path}`, {
     headers: { 'Content-Type': 'application/json' },
     ...init,
   })

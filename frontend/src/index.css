@@ -10,6 +10,8 @@
   --medium: #e8b04a;
   --low: #8fb39f;
   --sat: #4a7fc1;
+  /* 강조색(--accent) 배경 위의 글자색 */
+  --on-accent: #ffffff;
 
   /* 노치·홈 인디케이터 영역 (viewport-fit=cover 와 함께 사용) */
   --safe-top: env(safe-area-inset-top, 0px);
@@ -17,7 +19,7 @@
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
 
-  color-scheme: light dark; /* 날짜 선택기 등 네이티브 입력도 다크 모드를 따르도록 */
+  color-scheme: light; /* 날짜 선택기·스크롤바 등 네이티브 요소도 테마를 따르도록 */
   font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   color: var(--text);
   background: var(--bg);
@@ -25,8 +27,25 @@
   text-size-adjust: 100%;
 }
 
+/*
+ * 다크 테마: 직접 고른 경우(data-theme="dark") 또는 '시스템 설정 따름'이면서 OS 가 다크인 경우.
+ * (data-theme="light" 로 고르면 OS 가 다크여도 라이트) — 두 블록의 값은 같게 유지할 것
+ */
+:root[data-theme='dark'] {
+  --bg: #1a1a1a;
+  --surface: #242424;
+  --text: #ececec;
+  --muted: #8f8f8f;
+  --border: #353535;
+  --accent: #7fb69e;
+  --danger: #e57366;
+  --sat: #7aa7e0;
+  --on-accent: #10241b; /* 밝은 민트 배경엔 흰 글씨보다 짙은 글씨가 잘 보임 */
+  color-scheme: dark;
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     --bg: #1a1a1a;
     --surface: #242424;
     --text: #ececec;
@@ -35,8 +54,23 @@
     --accent: #7fb69e;
     --danger: #e57366;
     --sat: #7aa7e0;
+    --on-accent: #10241b;
+    color-scheme: dark;
   }
 }
+
+/* 테마 전환 시 부드럽게 */
+body, .card, .todo-item, .todo-form, .calendar, .note-card, .tabs, input, select, textarea {
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  body, .card, .todo-item, .todo-form, .calendar, .note-card, .tabs, input, select, textarea { transition: none; }
+}
+
+/* 테마 선택 (설정) */
+.segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 2px; background: var(--surface); flex-wrap: wrap; }
+.segmented button { background: transparent; padding: 6px 12px; color: var(--muted); }
+.segmented button.active { background: var(--accent); color: var(--on-accent); }
 
 * { box-sizing: border-box; }
 body {
@@ -50,7 +84,8 @@ body {
   margin: 0 auto;
   padding: calc(24px + var(--safe-top)) calc(16px + var(--safe-right)) calc(64px + var(--safe-bottom)) calc(16px + var(--safe-left));
 }
-.app-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+/* 공간이 모자라면 탭이 다음 줄로 내려가도록 */
+.app-header { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin-bottom: 16px; }
 .app-header h1 { margin: 0; font-size: 1.6rem; letter-spacing: -0.02em; }
 
 .muted { color: var(--muted); font-size: 0.9rem; }
@@ -69,7 +104,7 @@ textarea { width: 100%; resize: vertical; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 button { border: none; border-radius: 8px; padding: 8px 14px; cursor: pointer; touch-action: manipulation; }
-button.primary { background: var(--accent); color: #fff; }
+button.primary { background: var(--accent); color: var(--on-accent); }
 button.ghost { background: transparent; border: 1px solid var(--border); }
 button.small { padding: 4px 10px; font-size: 0.85rem; }
 button.danger { color: var(--danger); }
@@ -118,8 +153,8 @@ button.danger { color: var(--danger); }
 
 /* 탭 */
 .tabs { display: flex; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 3px; }
-.tab { background: transparent; padding: 6px 14px; color: var(--muted); }
-.tab.active { background: var(--accent); color: #fff; }
+.tab { background: transparent; padding: 6px 12px; color: var(--muted); white-space: nowrap; }
+.tab.active { background: var(--accent); color: var(--on-accent); }
 .section-meta { margin: 0 0 8px; }
 
 /* 일정 폼 */
@@ -153,7 +188,7 @@ button.danger { color: var(--danger); }
 .cal-date { font-size: 0.85rem; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%; flex-shrink: 0; }
 .sun, .cal-day.sun .cal-date { color: var(--high); }
 .sat, .cal-day.sat .cal-date { color: var(--sat); }
-.cal-day.today .cal-date { background: var(--accent); color: #fff; }
+.cal-day.today .cal-date { background: var(--accent); color: var(--on-accent); }
 .cal-chip {
   font-size: 0.72rem;
   line-height: 1.3;
@@ -164,7 +199,7 @@ button.danger { color: var(--danger); }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.cal-chip.all-day { background: var(--accent); color: #fff; }
+.cal-chip.all-day { background: var(--accent); color: var(--on-accent); }
 .cal-more { font-size: 0.7rem; color: var(--muted); padding-left: 4px; }
 .cal-dots { display: none; }
 
@@ -225,6 +260,16 @@ button.danger { color: var(--danger); }
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; }
 .notice { margin: 10px 0 0; font-size: 0.9rem; color: var(--accent); }
+.break { word-break: break-all; }
+.field-label.block { display: block; width: auto; margin-bottom: 4px; }
+.server-form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.toggle-row { margin-bottom: 12px; }
+.sync-badge.local .sync-dot { background: var(--sat); }
+
+/* 첫 실행 안내 */
+.welcome { margin-top: 8px; }
+.welcome h2 { font-size: 1.2rem; margin-bottom: 8px; }
+.welcome-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 button:disabled { opacity: 0.5; cursor: default; }
 
 .panel-sub { font-size: 0.92rem; margin: 18px 0 0; color: var(--muted); font-weight: 600; }
@@ -238,7 +283,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 .filter-bar { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 16px 0 0; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .chip { background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; font-size: 0.85rem; color: var(--muted); }
-.chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chip.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .chip-count { opacity: 0.7; font-size: 0.75rem; margin-left: 2px; }
 .tag-filter { margin-top: 10px; }
 .search { flex: 1; min-width: 0; }

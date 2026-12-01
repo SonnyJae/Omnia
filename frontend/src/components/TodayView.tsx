@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Assignment } from '../api/assignment'
 import type { Schedule } from '../api/schedule'
 import type { Todo } from '../api/todo'
@@ -8,6 +8,7 @@ import { addDays, datePart, formatDayTitle, timePart } from '../lib/date'
 import { dueLabel, isOverdue } from '../lib/due'
 import type { Go } from '../lib/nav'
 import StatusSelect from './StatusSelect'
+import WelcomeCard from './WelcomeCard'
 
 interface Props {
   run: (fn: () => Promise<void>) => Promise<void>
@@ -34,9 +35,33 @@ function scheduleTime(s: Schedule, day: string) {
   return '종일'
 }
 
+const WELCOME_KEY = 'omnia.welcomeDismissed'
+
+function readDismissed() {
+  try {
+    return localStorage.getItem(WELCOME_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
 export default function TodayView({ run, go }: Props) {
   const data = useLiveQuery(loadToday)
+  const [welcomeDismissed, setWelcomeDismissed] = useState(readDismissed)
   if (!data) return <p className="muted">불러오는 중…</p>
+
+  if (data.empty && !welcomeDismissed) {
+    return (
+      <WelcomeCard
+        run={run}
+        go={go}
+        onDismiss={() => {
+          try { localStorage.setItem(WELCOME_KEY, '1') } catch { /* 무시 */ }
+          setWelcomeDismissed(true)
+        }}
+      />
+    )
+  }
 
   const { today, upcoming } = data
   const overdueCount = data.overdueAssignments.length + data.overdueTodos.length

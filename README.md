@@ -10,7 +10,8 @@
 | 일정 | 월간 캘린더. 일정 + 업무 기한(상태별 색) + 할 일 마감일을 함께 표시 |
 | 메모 | 마크다운 메모, 태그 분류, 고정, 검색 |
 | 🔍 검색 | 할 일·업무·일정·메모 통합 검색 (여러 단어 AND), 결과를 누르면 해당 항목으로 이동 |
-| ⚙ 설정 | 동기화 상태, JSON 내보내기/불러오기 |
+| 🌙/☀️ | 다크·라이트 모드 바로 전환 (설정에서 '시스템 설정 따름'도 선택 가능, 기기별 저장) |
+| ⚙ 설정 | 화면 테마, 동기화(서버 주소·로컬 전용), JSON 내보내기/불러오기 |
 
 모든 메모 칸은 마크다운(체크리스트·목록·굵게·링크 등)으로 표시됩니다.
 
@@ -18,9 +19,11 @@
 
 ```
 omnia/
-├─ backend/            # Spring Boot 4 + JPA + PostgreSQL (Java 21+)
-├─ frontend/           # React + TypeScript + Vite
-└─ docker-compose.yml  # 로컬 PostgreSQL
+├─ backend/                 # Spring Boot 4 + JPA + PostgreSQL (Java 21+)
+├─ frontend/                # React + TypeScript + Vite (웹·PWA, 데스크톱 앱 화면 공용)
+├─ desktop/                 # Electron 설치형 앱 (Windows)
+├─ docker-compose.yml       # 개발용 로컬 PostgreSQL
+└─ docker-compose.prod.yml  # 운영 배포 (DB + 백엔드 + nginx)
 ```
 
 ## 실행 방법
@@ -44,6 +47,15 @@ npm run dev
 프론트의 `/api` 요청은 Vite 프록시로 백엔드(8080)에 전달됩니다.
 
 IntelliJ에서는 `backend/build.gradle`을 열어 Gradle 프로젝트로 import한 뒤 `OmniaApplication`을 실행하면 됩니다.
+
+### 설치형 데스크톱 앱 (Windows, 오프라인·폐쇄망)
+
+```bash
+cd desktop && npm install && npm run dist   # desktop/release/Omnia-Setup-*.exe, Omnia-Portable-*.exe
+```
+
+서버 없이 로컬 전용으로 쓰거나, 설정에서 동기화 서버 주소를 넣어 다른 기기와 맞춘다. 폐쇄망 반입 시 백업 JSON으로 시작.
+자세한 내용은 **[docs/desktop.md](docs/desktop.md)**.
 
 ### 운영 배포 (집 PC + Tailscale, 무료)
 
@@ -129,4 +141,5 @@ npm run preview          # http://localhost:4173 (/api 프록시 동일)
 - [x] 기능 다듬기 1차: 업무 지시, 캘린더 연동(업무 기한·할 일 마감), 메모(태그·고정·검색), 마크다운 렌더링
 - [x] 기능 다듬기 2차: 오늘 화면, 통합 검색, 업무 하위 체크리스트
 - [x] 배포 준비: Docker 운영 구성(nginx + Spring Boot + PostgreSQL), Flyway 전환, 백업 스크립트, Tailscale 가이드
+- [x] 설치형 데스크톱 앱(Electron): 로컬 전용/서버 동기화 선택, 백업 파일로 시작(폐쇄망 반입)
 - [ ] 6. 로그인 (후순위)
