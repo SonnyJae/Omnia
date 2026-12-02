@@ -5,6 +5,7 @@ import DateInput from './DateInput'
 import MemoEditor from './MemoEditor'
 import RecurrenceEditor from './RecurrenceEditor'
 import TagInput from './TagInput'
+import { useCompactForm } from './useCompactForm'
 
 interface Props {
   initial?: TodoInput
@@ -25,6 +26,7 @@ export default function TodoForm({ initial, submitLabel = '추가', onSubmit, on
   const [showMemo, setShowMemo] = useState(Boolean(initial?.memo))
   const [showRepeat, setShowRepeat] = useState(Boolean(initial?.recurrence))
   const [showTags, setShowTags] = useState(Boolean(initial?.tags?.length))
+  const { compact, formProps } = useCompactForm(!onCancel, () => !form.title.trim())
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -39,10 +41,10 @@ export default function TodoForm({ initial, submitLabel = '추가', onSubmit, on
   }
 
   return (
-    <form className="todo-form" onSubmit={handleSubmit}>
+    <form className={`todo-form ${compact ? 'compact' : ''}`} onSubmit={handleSubmit} {...formProps}>
       <input
         className="title-input"
-        placeholder="할 일을 입력하세요"
+        placeholder="+ 새 할 일"
         value={form.title}
         onChange={(e) => setForm({ ...form, title: e.target.value })}
         autoFocus={Boolean(onCancel)}

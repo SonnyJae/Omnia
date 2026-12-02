@@ -142,6 +142,36 @@ button.danger { color: var(--danger); }
     color: var(--muted); font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
 }
+/* 캘린더 머리글 글자는 한 줄로 */
+.cal-header strong, .cal-header button, .segmented button { white-space: nowrap; }
+.segmented.small { flex-wrap: nowrap; }
+
+/* 항목 수정·삭제: 터치 화면은 '⋯' 로 접기 */
+.item-actions .more { display: none; }
+@media (hover: none) {
+  .item-actions .act { display: none; }
+  .item-actions .more { display: inline-flex; padding: 4px 10px; }
+  .item-actions.open .act { display: inline-flex; }
+}
+
+/* 입력칸 접기: 제목 칸만 보이다가 누르면 펼침 */
+.todo-form.compact > :not(.title-input):not(.compact-keep) { display: none; }
+.todo-form.compact { padding-bottom: 10px; }
+
+/* 설정 바로가기 · 최근 검색어 */
+.settings-nav { position: sticky; top: 0; z-index: 5; padding: 6px 0; background: var(--bg); }
+.settings .card { scroll-margin-top: 56px; }
+.recent-searches { margin: 12px 0; }
+
+/* 오늘 화면: 빠른 추가 · 주간 리뷰 권유 */
+.quick-add { display: flex; gap: 6px; margin: 10px 0 4px; }
+.quick-add input { flex: 1; }
+.review-prompt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; padding: 10px 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); background: color-mix(in srgb, var(--accent) 8%, transparent); font-size: 0.9rem; }
+
+/* 메모 속 체크 목록: 눌러서 체크 */
+.md-interactive input[type='checkbox'] { cursor: pointer; accent-color: var(--accent); width: 16px; height: 16px; }
+.md-interactive li:has(> input[type='checkbox']:checked) { color: var(--muted); text-decoration: line-through; }
+
 /* 메모 입력 (서식 버튼 + 미리보기) */
 .memo-editor { display: flex; flex-direction: column; gap: 4px; }
 .memo-toolbar { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -244,7 +274,9 @@ button.tag { border: none; cursor: pointer; font: inherit; font-size: 0.78rem; }
 .notify-list:disabled { opacity: 0.5; }
 .notify-hint { margin: 2px 0 0 26px; }
 .notify-sub { margin: -4px 0 0 26px; font-size: 0.9rem; }
-.form-row.inline { display: inline-flex; gap: 6px; }
+.form-row.inline { display: inline-flex; gap: 6px; align-items: center; }
+.form-row.inline > span { line-height: 1.2; }
+.notify-row > .form-row { align-items: center; }
 /* 드래그 */
 .drag-handle { background: none; border: none; padding: 0 4px; color: var(--muted); cursor: grab; touch-action: none; font-size: 1rem; line-height: 1; }
 .drag-handle:active { cursor: grabbing; }
@@ -611,7 +643,6 @@ mark { background: color-mix(in srgb, var(--medium) 45%, transparent); color: in
   .upcoming-day { flex-direction: column; gap: 4px; }
 
   .todo-main { flex-wrap: wrap; }
-  .actions { width: 100%; justify-content: flex-end; }
   .memo { margin-left: 0; }
 
   /* 날짜·시간 입력: 남은 너비를 나눠 쓰되 값이 잘리지 않는 최소 너비는 지킨다.
@@ -619,7 +650,7 @@ mark { background: color-mix(in srgb, var(--medium) 45%, transparent); color: in
   .form-row input[type='date'] { flex: 1 1 10em; min-width: 10em; }
   .form-row .date-field { flex: 1 1 10em; min-width: 10em; }
   .form-row .date-field input[type='date'] { width: 100%; min-width: 0; }
-  .form-row input[type='time'] { flex: 1 1 7em; min-width: 7em; }
+  .form-row input[type='time'] { flex: 1 1 8.5em; min-width: 8.5em; }
   /* iOS: 비어 있는 날짜 칸이 높이 0 으로 접히거나 가운데 정렬되는 문제 */
   .form-row input[type='date'], .form-row input[type='time'] { min-height: 42px; }
   input::-webkit-date-and-time-value { text-align: left; }
@@ -630,7 +661,10 @@ mark { background: color-mix(in srgb, var(--medium) 45%, transparent); color: in
   .calendar { padding: 8px; }
   .cal-grid { gap: 0; }
   .cal-day { min-height: 48px; align-items: center; padding: 4px 0; }
-  .cal-chip, .cal-more { display: none; }
+  .cal-day .cal-chip, .cal-day .cal-more { display: none; }
+  /* 캘린더 머리글: 좁으면 두 줄로 (글자가 한 글자씩 꺾이지 않게) */
+  .cal-header { flex-wrap: wrap; row-gap: 6px; }
+  .cal-header strong { min-width: 0; }
   .cal-dots { display: flex; gap: 2px; }
   .cal-dot { display: block; width: 5px; height: 5px; border-radius: 50%; }
   .dot-schedule { background: var(--accent); }

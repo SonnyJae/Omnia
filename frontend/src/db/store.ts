@@ -6,6 +6,7 @@ import type { Schedule, ScheduleInput, ScheduleOccurrence } from '../api/schedul
 import type { Todo, TodoInput } from '../api/todo'
 import { addDays, datePart, localDate, today as todayStr, weekStart } from '../lib/date'
 import { daysBetween, nextDue, normalizeRule, occurrencesBetween } from '../lib/recurrence'
+import { toggleTask } from '../lib/markdownTasks'
 import { showUndo } from '../lib/undo'
 import { uuid } from '../lib/uuid'
 import { getAll, getOne, promisify, transaction } from './idb'
@@ -70,6 +71,20 @@ const KIND_LABEL: Record<Kind, string> = { todos: '할 일을', schedules: '일�
 async function remove(kind: Kind, id: string) {
   await patch(kind, id, { deleted: true })
   showUndo(`${KIND_LABEL[kind]} 휴지통으로 옮겼어요`, () => restore(kind, id))
+}
+
+/** 메모 속 체크 목록의 index 번째 항목 체크·해제 (field = 마크다운이 든 칸) */
+export async function toggleMemoTask(
+  kind: 'todos' | 'schedules' | 'assignments' | 'notes',
+  id: string,
+  field: 'memo' | 'instructions' | 'result' | 'content',
+  index: number,
+) {
+  const cur = await getOne<Record<string, unknown>>(kind, id)
+  const text = cur?.[field]
+  if (typeof text !== 'string') return
+  const next = toggleTask(text, index)
+  if (next !== text) await patch(kind, id, { [field]: next } as Partial<ItemOf<typeof kind>>)
 }
 
 /** 휴지통에서 되살리기 */
@@ -376,6 +391,8 @@ export interface TodayData {
   schedules: ScheduleOccurrence[]
   dueAssignments: Assignment[]
   dueTodos: Todo[]
+  /** 마감일 없는 미완료 할 일 (오늘 화면 '오늘 할 일'에 함께) */
+  undatedTodos: Todo[]
   /** 진행중(기한이 오늘·지남인 것 제외) */
   inProgress: Assignment[]
   /** 내일부터 7일 */
@@ -402,6 +419,7 @@ export async function loadToday(): Promise<TodayData> {
     schedules: todayCal.schedules,
     dueAssignments: open.filter((a) => a.dueDate === today),
     dueTodos: openTodos.filter((t) => t.dueDate === today),
+    undatedTodos: openTodos.filter((t) => !t.dueDate),
     inProgress: open.filter((a) => a.status === 'IN_PROGRESS' && !(a.dueDate && a.dueDate <= today)),
     upcoming: {
       schedules: upcoming.schedules,

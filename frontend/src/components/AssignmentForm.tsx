@@ -6,6 +6,7 @@ import ChecklistEditor from './ChecklistEditor'
 import DateInput from './DateInput'
 import MemoEditor from './MemoEditor'
 import TagInput from './TagInput'
+import { useCompactForm } from './useCompactForm'
 
 interface Props {
   initial?: AssignmentInput
@@ -32,14 +33,16 @@ export default function AssignmentForm({ initial, requesters, submitLabel = '추
   const listId = useId()
 
   const set = (patch: Partial<AssignmentInput>) => setForm((f) => ({ ...f, ...patch }))
+  const { compact, formProps } = useCompactForm(!onCancel, () => !form.title.trim())
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!form.title.trim() || !form.requester.trim()) return
+    if (!form.title.trim()) return
     await onSubmit({
       ...form,
       title: form.title.trim(),
-      requester: form.requester.trim(),
+      // 지시자를 비우면 내 일로
+      requester: form.requester.trim() || '나',
       dueTime: form.dueDate ? form.dueTime?.slice(0, 5) || null : null,
       instructions: form.instructions?.trim() || null,
       result: form.result?.trim() || null,
@@ -52,10 +55,10 @@ export default function AssignmentForm({ initial, requesters, submitLabel = '추
   }
 
   return (
-    <form className="todo-form" onSubmit={handleSubmit}>
+    <form className={`todo-form ${compact ? 'compact' : ''}`} onSubmit={handleSubmit} {...formProps}>
       <input
         className="title-input"
-        placeholder="지시받은 업무 (무엇을)"
+        placeholder="+ 새 업무 (무엇을)"
         value={form.title}
         onChange={(e) => set({ title: e.target.value })}
         autoFocus={Boolean(onCancel)}
@@ -64,7 +67,7 @@ export default function AssignmentForm({ initial, requesters, submitLabel = '추
         <span className="field-label wide">지시자</span>
         <input
           className="grow"
-          placeholder="누가 (예: 김팀장)"
+          placeholder="누가 (비우면 나)"
           list={listId}
           value={form.requester}
           onChange={(e) => set({ requester: e.target.value })}

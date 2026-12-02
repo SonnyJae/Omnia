@@ -89,7 +89,7 @@ export default function NotifySettingsCard({ run }: Props) {
   }
 
   return (
-    <section className="card notify-card">
+    <section className="card notify-card" id="set-notify">
       <h2>알림</h2>
       <p className="muted">{SUPPORT_TEXT[notifySupport]} 이 기기에만 적용돼요.</p>
 

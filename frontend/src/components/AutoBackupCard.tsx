@@ -30,7 +30,7 @@ export default function AutoBackupCard({ run }: Props) {
   const folder = s.folder || defaultFolder
 
   return (
-    <section className="card">
+    <section className="card" id="set-backup">
       <h2>자동 백업</h2>
       <p className="muted">
         정한 주기마다 전체 데이터를 이 PC 폴더에 JSON 파일로 저장해요. 바뀐 내용이 없으면 건너뛰어요.

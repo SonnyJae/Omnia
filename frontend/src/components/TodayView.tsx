@@ -1,10 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import type { Assignment } from '../api/assignment'
 import type { Schedule } from '../api/schedule'
 import type { Todo } from '../api/todo'
 import { useLiveQuery } from '../db/hooks'
-import { loadToday, setAssignmentStatus, toggleTodo } from '../db/store'
-import { addDays, datePart, formatDayTitle, timePart } from '../lib/date'
+import { createTodo, loadToday, setAssignmentStatus, toggleTodo } from '../db/store'
+import { addDays, datePart, formatDayTitle, timePart, weekStart } from '../lib/date'
 import { dueLabel, isOverdue } from '../lib/due'
 import { holidayName } from '../lib/holidays'
 import type { Go } from '../lib/nav'
@@ -37,6 +37,12 @@ function scheduleTime(s: Schedule, day: string) {
 }
 
 const WELCOME_KEY = 'omnia.welcomeDismissed'
+/** 주간 리뷰 권유를 닫은 주 (그 주 월요일) */
+const REVIEW_PROMPT_KEY = 'omnia.reviewPromptDismissed'
+
+function readKey(key: string): string | null {
+  try { return localStorage.getItem(key) } catch { return null }
+}
 
 function readDismissed() {
   try {
@@ -49,6 +55,8 @@ function readDismissed() {
 export default function TodayView({ run, go }: Props) {
   const data = useLiveQuery(loadToday)
   const [welcomeDismissed, setWelcomeDismissed] = useState(readDismissed)
+  const [quick, setQuick] = useState('')
+  const [promptClosed, setPromptClosed] = useState(() => readKey(REVIEW_PROMPT_KEY))
   if (!data) return <p className="muted">불러오는 중…</p>
 
   if (data.empty && !welcomeDismissed) {
@@ -65,6 +73,18 @@ export default function TodayView({ run, go }: Props) {
   }
 
   const { today, upcoming } = data
+  const thisWeek = weekStart(today)
+  // 금·토·일에는 주간 리뷰를 권유 (그 주에 닫으면 다시 안 보임)
+  const showReviewPrompt = [0, 5, 6].includes(new Date(`${today}T00:00:00`).getDay()) && promptClosed !== thisWeek
+  const todayTodos = [...data.dueTodos, ...data.undatedTodos]
+
+  const quickAdd = (e: FormEvent) => {
+    e.preventDefault()
+    const title = quick.trim()
+    if (!title) return
+    setQuick('')
+    void run(() => createTodo({ title, dueDate: today, priority: 'MEDIUM', memo: null, recurrence: null, tags: [] }))
+  }
   const overdueCount = data.overdueAssignments.length + data.overdueTodos.length
 
   const assignmentRow = (a: Assignment) => (
@@ -89,7 +109,9 @@ export default function TodayView({ run, go }: Props) {
         <input type="checkbox" checked={t.done} onChange={() => run(() => toggleTodo(t.id))} aria-label="완료" />
         <span className={`priority p-${t.priority.toLowerCase()}`} />
         <span className="todo-title link" onClick={() => go({ tab: 'todo', id: t.id })}>{t.title}</span>
-        {t.dueDate && <span className={`badge ${isOverdue(t.dueDate, t.done) ? 'overdue' : ''}`}>{dueLabel(t.dueDate)}</span>}
+        {t.dueDate
+          ? <span className={`badge ${isOverdue(t.dueDate, t.done) ? 'overdue' : ''}`}>{dueLabel(t.dueDate)}</span>
+          : <span className="muted small-text">마감 없음</span>}
       </div>
     </li>
   )
@@ -105,7 +127,7 @@ export default function TodayView({ run, go }: Props) {
     }))
     .filter((d) => d.schedules.length + d.assignments.length + d.todos.length > 0)
 
-  const nothingToday = overdueCount + data.schedules.length + data.dueAssignments.length + data.dueTodos.length === 0
+  const nothingToday = overdueCount + data.schedules.length + data.dueAssignments.length + todayTodos.length === 0
 
   return (
     <div className="today">
@@ -120,11 +142,40 @@ export default function TodayView({ run, go }: Props) {
       <div className="today-summary">
         {overdueCount > 0 && <span className="pill danger">기한 지남 {overdueCount}</span>}
         <span className="pill">오늘 일정 {data.schedules.length}</span>
-        <span className="pill">오늘 기한 {data.dueAssignments.length + data.dueTodos.length}</span>
+        <span className="pill">오늘 할 일 {todayTodos.length}</span>
+        {data.dueAssignments.length > 0 && <span className="pill">오늘 기한 업무 {data.dueAssignments.length}</span>}
         <span className="pill">진행중 업무 {data.inProgress.length + data.dueAssignments.filter((a) => a.status === 'IN_PROGRESS').length}</span>
       </div>
 
-      {nothingToday && <p className="muted empty">오늘은 일정도 기한도 없어요 🎉</p>}
+      <form className="quick-add" onSubmit={quickAdd}>
+        <input
+          value={quick}
+          onChange={(e) => setQuick(e.target.value)}
+          placeholder="+ 오늘 할 일 바로 추가 (Enter)"
+          aria-label="오늘 할 일 추가"
+        />
+        {quick.trim() && <button type="submit" className="primary small">추가</button>}
+      </form>
+
+      {showReviewPrompt && (
+        <div className="review-prompt">
+          <span>📋 이번 주를 돌아볼까요? 한 일·밀린 일·다음 주를 한눈에 볼 수 있어요.</span>
+          <span className="spacer" />
+          <button className="primary small" onClick={() => go({ tab: 'review' })}>주간 리뷰 보기</button>
+          <button
+            className="ghost small"
+            onClick={() => {
+              try { localStorage.setItem(REVIEW_PROMPT_KEY, thisWeek) } catch { /* 무시 */ }
+              setPromptClosed(thisWeek)
+            }}
+            aria-label="이번 주에는 그만 보기"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {nothingToday && <p className="muted empty">오늘은 일정도 할 일도 없어요 🎉</p>}
 
       <Section title="⚠ 기한 지남" count={overdueCount} tone="danger">
         {data.overdueAssignments.map(assignmentRow)}
@@ -147,8 +198,8 @@ export default function TodayView({ run, go }: Props) {
         {data.dueAssignments.map(assignmentRow)}
       </Section>
 
-      <Section title="☐ 오늘 마감 할 일" count={data.dueTodos.length}>
-        {data.dueTodos.map(todoRow)}
+      <Section title="✅ 오늘 할 일" count={todayTodos.length}>
+        {todayTodos.map(todoRow)}
       </Section>
 
       <Section title="▶ 진행 중인 업무" count={data.inProgress.length}>

@@ -2,7 +2,9 @@ import { useState, type ReactNode } from 'react'
 import type { Assignment, AssignmentInput, AssignmentStatus } from '../api/assignment'
 import { dueLabel, isOverdue } from '../lib/due'
 import AssignmentForm from './AssignmentForm'
+import ItemActions from './ItemActions'
 import Markdown from './Markdown'
+import { toggleMemoTask } from '../db/store'
 import StatusSelect from './StatusSelect'
 import { TagList } from './TagInput'
 
@@ -74,10 +76,7 @@ export default function AssignmentItem({ assignment: a, requesters, onStatus, on
             ⏰ {dueLabel(a.dueDate, a.dueTime)}
           </span>
         )}
-        <div className="actions">
-          <button className="ghost small" onClick={() => setEditing(true)}>수정</button>
-          <button className="ghost small danger" onClick={onDelete}>삭제</button>
-        </div>
+        <ItemActions onEdit={() => setEditing(true)} onDelete={onDelete} />
       </div>
       <div className="assignment-meta">
         <span>👤 {a.requester}</span>
@@ -89,7 +88,7 @@ export default function AssignmentItem({ assignment: a, requesters, onStatus, on
           {a.instructions && (
             <>
               <div className="memo-heading">지시 내용</div>
-              <Markdown text={a.instructions} />
+              <Markdown text={a.instructions} onToggleTask={(i) => void toggleMemoTask('assignments', a.id, 'instructions', i)} />
             </>
           )}
           {a.checklist.length > 0 && (
@@ -110,7 +109,7 @@ export default function AssignmentItem({ assignment: a, requesters, onStatus, on
           {a.result && (
             <>
               <div className="memo-heading">처리 결과</div>
-              <Markdown text={a.result} />
+              <Markdown text={a.result} onToggleTask={(i) => void toggleMemoTask('assignments', a.id, 'result', i)} />
             </>
           )}
           {links}

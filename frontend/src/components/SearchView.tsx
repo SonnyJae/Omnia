@@ -45,8 +45,25 @@ function Group({ title, count, children }: { title: string; count: number; child
   )
 }
 
+const RECENT_KEY = 'omnia.recentSearches'
+const RECENT_MAX = 8
+
+function readRecent(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]')
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, RECENT_MAX) : []
+  } catch {
+    return []
+  }
+}
+
+function saveRecent(list: string[]) {
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)) } catch { /* 무시 */ }
+}
+
 export default function SearchView({ go, query, onQuery: setQuery }: Props) {
   const [found, setFound] = useState<SearchResult | null>(null)
+  const [recent, setRecent] = useState(readRecent)
   // 검색어를 지우면 이전 결과는 보여주지 않는다 (상태를 비우는 대신 렌더링에서 판단)
   const result = query.trim() ? found : null
 
@@ -55,7 +72,19 @@ export default function SearchView({ go, query, onQuery: setQuery }: Props) {
     if (!q) return
     let alive = true
     const timer = setTimeout(() => {
-      searchAll(q).then((r) => alive && setFound(r)).catch((e) => console.error('검색 실패', e))
+      searchAll(q).then((r) => {
+        if (!alive) return
+        setFound(r)
+        // 결과가 있는 검색어만 최근 검색어로 (두 글자 이상)
+        const hits = r.todos.length + r.assignments.length + r.schedules.length + r.notes.length
+        if (q.length >= 2 && hits > 0) {
+          setRecent((cur) => {
+            const next = [q, ...cur.filter((x) => x !== q)].slice(0, RECENT_MAX)
+            saveRecent(next)
+            return next
+          })
+        }
+      }).catch((e) => console.error('검색 실패', e))
     }, DEBOUNCE_MS)
     return () => {
       alive = false
@@ -84,7 +113,18 @@ export default function SearchView({ go, query, onQuery: setQuery }: Props) {
         autoFocus
       />
       {!query.trim() ? (
-        <p className="muted empty">제목, 내용, 지시자, 장소, 태그, 체크리스트까지 함께 찾아요. 띄어쓰기로 여러 단어를 모두 포함하는 항목을 찾을 수 있어요.</p>
+        <>
+          {recent.length > 0 && (
+            <div className="recent-searches">
+              <h3 className="panel-sub">최근 검색어</h3>
+              <div className="chips">
+                {recent.map((r) => <button key={r} className="chip" onClick={() => setQuery(r)}>{r}</button>)}
+                <button className="ghost small" onClick={() => { setRecent([]); saveRecent([]) }}>지우기</button>
+              </div>
+            </div>
+          )}
+          <p className="muted empty">할 일·업무·일정·메모의 제목, 내용, 지시자, 장소, 태그, 체크리스트까지 함께 찾아요. 띄어쓰기로 여러 단어를 넣으면 모두 들어 있는 항목만 나와요.</p>
+        </>
       ) : result && total === 0 ? (
         <p className="muted empty">‘{query.trim()}’에 대한 결과가 없어요.</p>
       ) : result && (

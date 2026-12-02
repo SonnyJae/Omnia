@@ -2,7 +2,9 @@ import { useState, type ReactNode } from 'react'
 import type { Schedule, ScheduleInput, ScheduleOccurrence } from '../api/schedule'
 import { datePart, timePart } from '../lib/date'
 import { describeRule, normalizeRule } from '../lib/recurrence'
+import ItemActions from './ItemActions'
 import Markdown from './Markdown'
+import { toggleMemoTask } from '../db/store'
 import ScheduleForm from './ScheduleForm'
 
 interface Props {
@@ -81,17 +83,16 @@ export default function ScheduleItem({ schedule, day, onSave, onDelete, onDelete
             <button className="ghost small" onClick={() => setConfirming(false)}>취소</button>
           </div>
         ) : (
-          <div className="actions">
-            <button className="ghost small" onClick={() => setEditing(true)}>수정</button>
-            <button className="ghost small danger" onClick={() => (rule && onDeleteOccurrence ? setConfirming(true) : onDelete())}>삭제</button>
-          </div>
+          <ItemActions onEdit={() => setEditing(true)} onDelete={() => (rule && onDeleteOccurrence ? setConfirming(true) : onDelete())} />
         )}
       </div>
       {open && hasDetail && (
         <div className="memo">
           {rule && series && <div>🔁 {describeRule(rule, datePart(series.startAt))}</div>}
           {schedule.location && <div>📍 {schedule.location}</div>}
-          {schedule.memo && <Markdown text={schedule.memo} className="memo-text" />}
+          {schedule.memo && (
+            <Markdown text={schedule.memo} className="memo-text" onToggleTask={(i) => void toggleMemoTask('schedules', schedule.id, 'memo', i)} />
+          )}
           {links}
         </div>
       )}

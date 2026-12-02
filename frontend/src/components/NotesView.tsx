@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import type { Note } from '../api/note'
 import { useLiveQuery } from '../db/hooks'
-import { createNote, deleteNote, listLinkTargets, listNotes, toggleNotePin, updateNote } from '../db/store'
+import { createNote, deleteNote, listLinkTargets, listNotes, toggleMemoTask, toggleNotePin, updateNote } from '../db/store'
+import { countTasks } from '../lib/markdownTasks'
 import type { Go } from '../lib/nav'
 import { NoteLinkChips } from './NoteLinks'
 import Markdown from './Markdown'
@@ -68,7 +69,7 @@ export default function NotesView({ run, go, focusId, edit }: Props) {
       <article key={n.id} className={`note-card ${n.pinned ? 'pinned' : ''}`} data-item-id={n.id}>
         <div className="note-body" onClick={() => setEditingId(n.id)} title="눌러서 수정">
           {n.title && <h3 className="note-title">{n.title}</h3>}
-          <Markdown text={n.content} className="note-preview" />
+          <Markdown text={n.content} className="note-preview" onToggleTask={(i) => void toggleMemoTask('notes', n.id, 'content', i)} />
         </div>
         {n.tags.length > 0 && (
           <div className="note-tags">
@@ -80,6 +81,9 @@ export default function NotesView({ run, go, focusId, edit }: Props) {
         <NoteLinkChips links={n.links} targets={targetMap} go={go} />
         <div className="note-foot">
           <span className="muted small-text">{formatEdited(n.editedAt)}</span>
+          {countTasks(n.content).total > 0 && (
+            <span className="badge progress">☑ {countTasks(n.content).done}/{countTasks(n.content).total}</span>
+          )}
           <span className="spacer" />
           <button className="ghost small" onClick={() => run(() => toggleNotePin(n.id))} title={n.pinned ? '고정 해제' : '고정'}>
             {n.pinned ? '📌 해제' : '📌'}

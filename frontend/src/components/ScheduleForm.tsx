@@ -4,6 +4,7 @@ import { datePart, timePart } from '../lib/date'
 import { normalizeRule, type Recurrence } from '../lib/recurrence'
 import MemoEditor from './MemoEditor'
 import RecurrenceEditor from './RecurrenceEditor'
+import { useCompactForm } from './useCompactForm'
 
 interface Props {
   /** 수정 시 기존 일정(반복 일정이면 원본), 추가 시 생략 */
@@ -55,6 +56,7 @@ export default function ScheduleForm({ initial, defaultDate, submitLabel = '추�
   const [error, setError] = useState<string | null>(null)
 
   const set = (patch: Partial<FormState>) => setForm((f) => ({ ...f, ...patch }))
+  const { compact, formProps } = useCompactForm(!onCancel, () => !form.title.trim())
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -82,10 +84,10 @@ export default function ScheduleForm({ initial, defaultDate, submitLabel = '추�
   }
 
   return (
-    <form className="todo-form" onSubmit={handleSubmit}>
+    <form className={`todo-form ${compact ? 'compact' : ''}`} onSubmit={handleSubmit} {...formProps}>
       <input
         className="title-input"
-        placeholder="일정 제목"
+        placeholder="+ 새 일정"
         value={form.title}
         onChange={(e) => set({ title: e.target.value })}
         autoFocus={Boolean(onCancel)}

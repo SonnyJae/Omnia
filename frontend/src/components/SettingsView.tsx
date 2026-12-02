@@ -1,4 +1,15 @@
 import { useRef, useState, useSyncExternalStore, type ChangeEvent, type FormEvent } from 'react'
+
+/** 설정 위쪽 바로가기 */
+const SECTIONS: { id: string; label: string; desktopOnly?: boolean }[] = [
+  { id: 'set-theme', label: '테마' },
+  { id: 'set-notify', label: '알림' },
+  { id: 'set-sync', label: '동기화' },
+  { id: 'set-backup', label: '자동 백업', desktopOnly: true },
+  { id: 'set-archive', label: '보관함' },
+  { id: 'set-trash', label: '휴지통' },
+  { id: 'set-data', label: '백업·옮기기' },
+]
 import { useSyncState, useTheme } from '../db/hooks'
 import { setTheme, type ThemePref } from '../lib/theme'
 import { syncLabel, syncNow, testServer, updateSyncConfig } from '../db/sync'
@@ -74,7 +85,14 @@ export default function SettingsView({ run, go }: Props) {
 
   return (
     <div className="settings">
-      <section className="card">
+      <nav className="chips settings-nav" aria-label="설정 바로가기">
+        {SECTIONS.filter((x) => !x.desktopOnly || isDesktop).map((x) => (
+          <button key={x.id} className="chip" onClick={() => document.getElementById(x.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+            {x.label}
+          </button>
+        ))}
+      </nav>
+      <section className="card" id="set-theme">
         <h2>화면 테마</h2>
         <p className="muted">이 기기에만 적용돼요. 헤더의 🌙/☀️ 버튼으로도 바로 바꿀 수 있어요.</p>
         <div className="segmented" role="radiogroup" aria-label="화면 테마">
@@ -94,7 +112,7 @@ export default function SettingsView({ run, go }: Props) {
 
       <NotifySettingsCard run={run} />
 
-      <section className="card">
+      <section className="card" id="set-sync">
         <h2>동기화</h2>
         <p className="muted">
           데이터는 이 기기에 먼저 저장돼요. 동기화를 켜면 같은 서버에 연결된 모든 기기가 자동으로 같은 데이터를 가져요.
@@ -179,7 +197,7 @@ export default function SettingsView({ run, go }: Props) {
 
       {isDesktop && <AutoBackupCard run={run} />}
 
-      <section className="card">
+      <section className="card" id="set-archive">
         <h2>보관함</h2>
         <p className="muted">완료한 지 오래된 할 일·업무는 목록에서 숨겨 '🗄 보관함'으로 모아요. 검색·캘린더·주간 리뷰에는 그대로 나와요. 이 기기에만 적용돼요.</p>
         <div className="form-row">
@@ -197,7 +215,7 @@ export default function SettingsView({ run, go }: Props) {
         </div>
       </section>
 
-      <section className="card">
+      <section className="card" id="set-trash">
         <h2>휴지통</h2>
         <p className="muted">삭제한 할 일·업무·일정·메모는 {TRASH_DAYS}일 동안 휴지통에서 되살릴 수 있어요.</p>
         <div className="form-row">
@@ -205,7 +223,7 @@ export default function SettingsView({ run, go }: Props) {
         </div>
       </section>
 
-      <section className="card">
+      <section className="card" id="set-data">
         <h2>백업 · 데이터 옮기기</h2>
         <p className="muted">
           할 일·업무·일정·메모 전체를 JSON 파일로 저장하거나 불러와요.

@@ -1,6 +1,6 @@
 import DOMPurify from 'dompurify'
 import { marked } from 'marked'
-import { useMemo } from 'react'
+import { useMemo, type MouseEvent } from 'react'
 
 marked.setOptions({ gfm: true, breaks: true })
 
@@ -15,14 +15,41 @@ DOMPurify.addHook('afterSanitizeAttributes', (node) => {
 interface Props {
   text: string | null | undefined
   className?: string
+  /**
+   * 주면 체크 목록('- [ ] …')의 체크박스를 눌러 체크할 수 있다 (index = 몇 번째 체크박스).
+   * 없으면 체크박스는 보기만.
+   */
+  onToggleTask?: (index: number) => void
 }
 
 /** 마크다운 → 안전한 HTML (DOMPurify 로 스크립트 등 제거) */
-export default function Markdown({ text, className = '' }: Props) {
-  const html = useMemo(
-    () => (text ? DOMPurify.sanitize(marked.parse(text, { async: false })) : ''),
-    [text],
-  )
+export default function Markdown({ text, className = '', onToggleTask }: Props) {
+  const interactive = Boolean(onToggleTask)
+  const html = useMemo(() => {
+    if (!text) return ''
+    const clean = DOMPurify.sanitize(marked.parse(text, { async: false }))
+    // 누를 수 있게: marked 가 붙이는 disabled 를 뗀다
+    return interactive ? clean.replace(/<input([^>]*?)\sdisabled(="")?/g, '<input$1') : clean
+  }, [text, interactive])
+
   if (!html) return null
-  return <div className={`md ${className}`} dangerouslySetInnerHTML={{ __html: html }} />
+
+  const onClick = (e: MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement
+    if (!onToggleTask || !(target instanceof HTMLInputElement) || target.type !== 'checkbox') return
+    // 목록 펼치기·수정 열기 같은 바깥 동작은 막고, 원문을 고쳐 저장 → 다시 그려짐
+    e.stopPropagation()
+    e.preventDefault()
+    const boxes = [...e.currentTarget.querySelectorAll('input[type="checkbox"]')]
+    const index = boxes.indexOf(target)
+    if (index >= 0) onToggleTask(index)
+  }
+
+  return (
+    <div
+      className={`md ${interactive ? 'md-interactive' : ''} ${className}`}
+      onClick={interactive ? onClick : undefined}
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  )
 }

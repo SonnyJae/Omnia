@@ -1,7 +1,9 @@
 import { useState, type CSSProperties, type HTMLAttributes, type Ref } from 'react'
 import type { Todo, TodoInput } from '../api/todo'
 import { describeRule, normalizeRule } from '../lib/recurrence'
+import ItemActions from './ItemActions'
 import Markdown from './Markdown'
+import { toggleMemoTask } from '../db/store'
 import { TagList } from './TagInput'
 import TodoForm from './TodoForm'
 
@@ -78,12 +80,13 @@ export default function TodoItem({ todo, onToggle, onSave, onDelete, onTag, allT
         )}
         <TagList tags={todo.tags} onTag={onTag} />
         {dueLabel(todo.dueDate, todo.done)}
-        <div className="actions">
-          <button className="ghost small" onClick={() => setEditing(true)}>수정</button>
-          <button className="ghost small danger" onClick={onDelete}>삭제</button>
-        </div>
+        <ItemActions onEdit={() => setEditing(true)} onDelete={onDelete} />
       </div>
-      {memoOpen && todo.memo && <div className="memo"><Markdown text={todo.memo} /></div>}
+      {memoOpen && todo.memo && (
+        <div className="memo">
+          <Markdown text={todo.memo} onToggleTask={(i) => void toggleMemoTask('todos', todo.id, 'memo', i)} />
+        </div>
+      )}
     </li>
   )
 }
