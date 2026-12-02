@@ -216,6 +216,20 @@ button.danger { color: var(--danger); }
 .quick-add input { flex: 1; }
 .review-prompt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; padding: 10px 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); background: color-mix(in srgb, var(--accent) 8%, transparent); font-size: 0.9rem; }
 
+/* 가운데 창 (휴대폰은 전체 화면) */
+.modal-backdrop { position: fixed; inset: 0; z-index: 40; background: rgb(0 0 0 / 0.35); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.modal { background: var(--surface); color: var(--text); border-radius: 14px; width: min(720px, 100%); max-height: calc(100vh - 48px); overflow-y: auto; box-shadow: 0 16px 48px rgb(0 0 0 / 0.25); padding: 18px 20px; box-sizing: border-box; outline: none; }
+@media (max-width: 520px) {
+  .modal-backdrop { padding: 0; align-items: stretch; }
+  .modal { width: 100%; max-height: none; border-radius: 0; padding: calc(14px + var(--safe-top)) 14px calc(14px + var(--safe-bottom)); }
+}
+.note-detail { display: flex; flex-direction: column; gap: 10px; }
+.note-detail-head { display: flex; align-items: flex-start; gap: 8px; }
+.note-detail-title { margin: 0; font-size: 1.2rem; flex: 1; word-break: break-word; }
+.note-detail-body { font-size: 1rem; line-height: 1.7; }
+.note-detail-foot { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 4px; }
+.note-detail .todo-form { border: none; padding: 0; }
+
 /* 메모 속 체크 목록: 눌러서 체크 */
 .md-interactive input[type='checkbox'] { cursor: pointer; accent-color: var(--accent); width: 18px; height: 18px; vertical-align: -3px; margin-right: 6px; }
 .md-interactive li:has(> input[type='checkbox']) { cursor: pointer; border-radius: 6px; padding: 2px 4px; margin-left: -4px; }
