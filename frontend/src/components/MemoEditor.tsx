@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { toggleTask } from '../lib/markdownTasks'
 import Markdown from './Markdown'
 
 interface Props {
@@ -76,7 +77,8 @@ export default function MemoEditor({ value, onChange, placeholder, rows = 4, aut
       {showPreview && (
         <div className="memo-preview">
           <span className="memo-preview-label">미리보기</span>
-          <Markdown text={value} />
+          {/* 미리보기의 체크박스를 눌러도 체크됨 (입력 중인 글에 바로 반영) */}
+          <Markdown text={value} onToggleTask={(i) => onChange(toggleTask(value, i))} />
         </div>
       )}
     </div>
