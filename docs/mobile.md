@@ -61,4 +61,5 @@
 - 로컬에서 APK 만들기: `npm run android:sync` 후 `cd android` → `gradlew.bat assembleDebug` (Windows) / `./gradlew assembleDebug` → `app/build/outputs/apk/debug/app-debug.apk`. Android Studio(SDK) 필요. 필요 없으면 GitHub Actions 로 빌드.
 - 실행 형태 구분: `lib/platform.ts` 의 `isDesktop`(Electron) · `isNative`(Capacitor) · `isStandalone`(같은 주소에 서버 없음 → 기본 로컬 전용)
 - 서비스 워커·manifest 는 상대 경로라 `/` 와 `/Omnia/` 어디에 올려도 동작한다.
-- 모바일 앱이나 Pages 에서 서버 동기화를 켜려면 백엔드 CORS(`omnia.cors.allowed-origins`)에 `https://localhost`(안드로이드 앱), `https://sonnyjae.github.io`(Pages)를 추가해야 한다.
+- 서버는 `https://localhost`(안드로이드 앱), `https://sonnyjae.github.io`(Pages)의 요청을 CORS 로 허용한다(`omnia.cors.allowed-origins` 기본값, 데스크톱 `app://omnia` 포함). 저장소를 옮기면 이 값을 바꾼다.
+- 동기화 서버 주소는 **HTTPS** 여야 한다(앱이 HTTPS 라 HTTP 서버는 브라우저가 막음). Tailscale 주소(`https://…ts.net`)는 그대로 쓸 수 있고, 휴대폰에 Tailscale 이 켜져 있어야 한다.

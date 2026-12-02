@@ -36,6 +36,8 @@ export default function TodoForm({ initial = empty, submitLabel = '추가', onSu
       <div className="form-row">
         <input
           type="date"
+          aria-label="마감일"
+          title="마감일"
           value={form.dueDate ?? ''}
           onChange={(e) => setForm({ ...form, dueDate: e.target.value || null })}
         />

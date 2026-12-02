@@ -482,8 +482,15 @@ mark { background: color-mix(in srgb, var(--medium) 45%, transparent); color: in
   .actions { width: 100%; justify-content: flex-end; }
   .memo { margin-left: 0; }
 
-  /* 일정 폼: 날짜·시간 입력이 남은 너비를 나눠 쓰도록 */
-  .form-row input[type='date'], .form-row input[type='time'] { flex: 1; }
+  /* 날짜·시간 입력: 남은 너비를 나눠 쓰되 값이 잘리지 않는 최소 너비는 지킨다.
+     (flex: 1 만 주면 버튼과 한 줄에 있을 때 67px 까지 줄어 '2026.' 만 보였음) */
+  .form-row input[type='date'] { flex: 1 1 10em; min-width: 10em; }
+  .form-row input[type='time'] { flex: 1 1 7em; min-width: 7em; }
+  /* iOS: 비어 있는 날짜 칸이 높이 0 으로 접히거나 가운데 정렬되는 문제 */
+  .form-row input[type='date'], .form-row input[type='time'] { min-height: 42px; }
+  input::-webkit-date-and-time-value { text-align: left; }
+  /* 줄이 바뀌어도 저장 버튼은 오른쪽 끝에 */
+  .form-row button[type='submit'] { margin-left: auto; }
 
   /* 좁은 화면: 칸 안 제목 대신 점으로 표시 */
   .calendar { padding: 8px; }

@@ -61,5 +61,5 @@ npm run dist         # 프론트 빌드 → 앱 패키징
 
 - `main.cjs`: 빌드된 프론트(`app/`)를 `app://omnia` 주소로 띄운다. 외부 링크는 기본 브라우저로 연다. 한 번에 하나만 실행.
 - `preload.cjs`: 웹 화면에 `window.omniaDesktop.saveFile()`(저장 대화상자)만 노출.
-- 서버는 `app://omnia` 의 요청을 CORS 로 허용한다(`omnia.cors.allowed-origins`).
+- 서버는 `app://omnia` 의 요청을 CORS 로 허용한다(`omnia.cors.allowed-origins`, 모바일 주소도 함께 허용 — docs/mobile.md).
 - 자동 점검: `OMNIA_SMOKE_TEST=1 [OMNIA_SMOKE_SERVER=https://…] npx electron .` → 화면·저장소·서버 연결 결과를 출력하고 종료.
