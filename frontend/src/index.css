@@ -230,6 +230,19 @@ button.danger { color: var(--danger); }
 .note-detail-foot { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 4px; }
 .note-detail .todo-form { border: none; padding: 0; }
 
+/* 할 일·업무 상세 */
+.title-button { background: none; border: none; padding: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; min-height: 0; }
+.title-button:hover { text-decoration: underline; text-underline-offset: 3px; }
+button.badge.progress { background: transparent; min-height: 0; }
+.detail-rows { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 10px; background: var(--bg); }
+.detail-row { display: flex; gap: 12px; align-items: center; font-size: 0.95rem; flex-wrap: wrap; }
+.detail-label { width: 64px; flex-shrink: 0; color: var(--muted); font-size: 0.85rem; }
+.detail-value { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.detail-done { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
+.detail-done input { width: 20px; height: 20px; accent-color: var(--accent); }
+.detail-checklist label { font-size: 0.98rem; }
+.detail-checklist input { width: 18px; height: 18px; }
+
 /* 메모 속 체크 목록: 눌러서 체크 */
 .md-interactive input[type='checkbox'] { cursor: pointer; accent-color: var(--accent); width: 18px; height: 18px; vertical-align: -3px; margin-right: 6px; }
 .md-interactive li:has(> input[type='checkbox']) { cursor: pointer; border-radius: 6px; padding: 2px 4px; margin-left: -4px; }

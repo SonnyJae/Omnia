@@ -2,7 +2,6 @@ import { useState, useSyncExternalStore } from 'react'
 import { useLiveQuery } from '../db/hooks'
 import {
   createAssignment, deleteAssignment, listAssignments, listNotes, listRequesters, moveAssignmentStatus, setAssignmentStatus,
-  toggleChecklistItem, updateAssignment,
 } from '../db/store'
 import { getArchiveDays, isArchived, subscribeArchive } from '../lib/archive'
 import { isOverdue } from '../lib/due'
@@ -11,7 +10,7 @@ import { countTags } from '../lib/tags'
 import AssignmentBoard from './AssignmentBoard'
 import AssignmentForm from './AssignmentForm'
 import AssignmentItem from './AssignmentItem'
-import { LinkedNotes } from './NoteLinks'
+import { AssignmentDetail, type DetailMode } from './ItemDetail'
 import { TagFilter } from './TagInput'
 
 interface Props {
@@ -45,6 +44,8 @@ export default function AssignmentView({ run, go, focusId }: Props) {
   const [requester, setRequester] = useState('')
   const [tag, setTag] = useState<string | null>(null)
   const [showArchive, setShowArchive] = useState(false)
+  /** 상세 창 (이동해 온 업무는 바로 연다) */
+  const [viewer, setViewer] = useState<{ id: string; mode: DetailMode } | null>(focusId ? { id: focusId, mode: 'view' } : null)
 
   const setView = (v: View) => {
     setViewState(v)
@@ -121,7 +122,7 @@ export default function AssignmentView({ run, go, focusId }: Props) {
         <AssignmentBoard
           assignments={shown}
           onMove={(id, status) => void run(() => moveAssignmentStatus(id, status))}
-          onOpen={(id) => go({ tab: 'assignment', id })}
+          onOpen={(id) => setViewer({ id, mode: 'view' })}
           onTag={setTag}
         />
       ) : shown.length === 0 ? (
@@ -136,19 +137,31 @@ export default function AssignmentView({ run, go, focusId }: Props) {
               <AssignmentItem
                 key={a.id}
                 assignment={a}
-                requesters={requesters}
                 onStatus={(status) => run(() => setAssignmentStatus(a.id, status))}
-                onToggleCheck={(index) => run(() => toggleChecklistItem(a.id, index))}
-                onSave={(input) => run(() => updateAssignment(a.id, input))}
+                onOpen={() => setViewer({ id: a.id, mode: 'view' })}
+                onEdit={() => setViewer({ id: a.id, mode: 'edit' })}
                 onDelete={() => run(() => deleteAssignment(a.id))}
                 onTag={setTag}
-                allTags={allTags}
                 linkCount={linkCount}
-                links={<LinkedNotes kind="assignments" id={a.id} title={a.title} notes={notes} go={go} run={run} />}
               />
             )
           })}
         </ul>
+      )}
+
+      {viewer && all.find((a) => a.id === viewer.id) && (
+        <AssignmentDetail
+          assignment={all.find((a) => a.id === viewer.id)!}
+          mode={viewer.mode}
+          setMode={(mode) => setViewer({ id: viewer.id, mode })}
+          onClose={() => setViewer(null)}
+          run={run}
+          go={go}
+          notes={notes}
+          requesters={requesters}
+          allTags={allTags}
+          onTag={setTag}
+        />
       )}
     </>
   )

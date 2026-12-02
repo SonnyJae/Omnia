@@ -5,15 +5,18 @@ import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from '@dnd-kit/utilities'
 import { useState, useSyncExternalStore, type ComponentProps } from 'react'
 import { useLiveQuery } from '../db/hooks'
-import { createTodo, deleteTodo, listTodos, reorderTodos, toggleTodo, updateTodo } from '../db/store'
+import { createTodo, deleteTodo, listTodos, reorderTodos, toggleTodo } from '../db/store'
 import TodoForm from './TodoForm'
 import TodoItem from './TodoItem'
+import { TodoDetail, type DetailMode } from './ItemDetail'
 import { countTags } from '../lib/tags'
 import { getArchiveDays, isArchived, subscribeArchive } from '../lib/archive'
 import { TagFilter } from './TagInput'
 
 interface Props {
   run: (fn: () => Promise<void>) => Promise<void>
+  /** 오늘·검색 등에서 이동해 온 할 일: 상세 창을 바로 연다 */
+  focusId?: string
 }
 
 /** 미완료 할 일: ⠿ 손잡이로 끌어 순서 변경 */
@@ -32,7 +35,8 @@ function SortableTodoItem(props: Omit<ComponentProps<typeof TodoItem>, 'drag'>) 
   )
 }
 
-export default function TodoView({ run }: Props) {
+export default function TodoView({ run, focusId }: Props) {
+  const [viewer, setViewer] = useState<{ id: string; mode: DetailMode } | null>(focusId ? { id: focusId, mode: 'view' } : null)
   const todos = useLiveQuery(listTodos)
   // 끌어 놓은 직후 저장이 반영될 때까지 화면 순서를 먼저 바꿔 둔다 (튀는 것 방지)
   const [pending, setPending] = useState<{ ids: string[]; base: typeof todos } | null>(null)
@@ -70,11 +74,12 @@ export default function TodoView({ run }: Props) {
 
   const itemProps = (id: string) => ({
     onToggle: () => run(() => toggleTodo(id)),
-    onSave: (input: Parameters<typeof updateTodo>[1]) => run(() => updateTodo(id, input)),
+    onOpen: () => setViewer({ id, mode: 'view' }),
+    onEdit: () => setViewer({ id, mode: 'edit' }),
     onDelete: () => run(() => deleteTodo(id)),
     onTag: setTag,
-    allTags,
   })
+  const viewing = viewer ? todos?.find((t) => t.id === viewer.id) : undefined
 
   return (
     <>
@@ -106,6 +111,18 @@ export default function TodoView({ run }: Props) {
           </DndContext>
           {doneTodos.map((todo) => <TodoItem key={todo.id} todo={todo} {...itemProps(todo.id)} />)}
         </ul>
+      )}
+
+      {viewer && viewing && (
+        <TodoDetail
+          todo={viewing}
+          mode={viewer.mode}
+          setMode={(mode) => setViewer({ id: viewing.id, mode })}
+          onClose={() => setViewer(null)}
+          run={run}
+          allTags={allTags}
+          onTag={setTag}
+        />
       )}
     </>
   )
