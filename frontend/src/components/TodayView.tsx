@@ -108,7 +108,11 @@ export default function TodayView({ run, go }: Props) {
 
   return (
     <div className="today">
-      <h2 className="today-title">{formatDayTitle(today)}</h2>
+      <div className="form-row">
+        <h2 className="today-title">{formatDayTitle(today)}</h2>
+        <span className="spacer" />
+        <button className="ghost small" onClick={() => go({ tab: 'review' })}>📋 주간 리뷰</button>
+      </div>
       <div className="today-summary">
         {overdueCount > 0 && <span className="pill danger">기한 지남 {overdueCount}</span>}
         <span className="pill">오늘 일정 {data.schedules.length}</span>
@@ -125,7 +129,7 @@ export default function TodayView({ run, go }: Props) {
 
       <Section title="📅 오늘 일정" count={data.schedules.length}>
         {data.schedules.map((s) => (
-          <li key={s.id} className="todo-item">
+          <li key={`${s.id}:${s.occurrence ?? ''}`} className="todo-item">
             <div className="todo-main">
               <span className="time-label">{scheduleTime(s, today)}</span>
               <span className="todo-title link" onClick={() => go({ tab: 'schedule', date: today, id: s.id })}>{s.title}</span>
@@ -155,7 +159,9 @@ export default function TodayView({ run, go }: Props) {
               <button key={d.day} className="upcoming-day" onClick={() => go({ tab: 'schedule', date: d.day })}>
                 <span className="upcoming-date">{formatDayTitle(d.day)}</span>
                 <span className="upcoming-items">
-                  {d.schedules.map((s) => <span key={s.id} className="cal-chip">{s.title}</span>)}
+                  {d.schedules.map((s) => (
+                    <span key={`${s.id}:${s.occurrence ?? ''}`} className="cal-chip">{s.series ? '🔁 ' : ''}{s.title}</span>
+                  ))}
                   {d.assignments.map((a) => (
                     <span key={a.id} className={`cal-chip task st-${a.status.toLowerCase()}`}>⏰ {a.title}</span>
                   ))}

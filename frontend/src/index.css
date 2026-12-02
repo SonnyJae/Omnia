@@ -130,6 +130,23 @@ button.danger { color: var(--danger); }
 .todo-main input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--accent); flex-shrink: 0; }
 .todo-title { flex: 1; min-width: 0; cursor: default; word-break: break-word; }
 .memo-mark { margin-left: 6px; font-size: 0.85rem; cursor: pointer; }
+/* 드래그 */
+.drag-handle { background: none; border: none; padding: 0 4px; color: var(--muted); cursor: grab; touch-action: none; font-size: 1rem; line-height: 1; }
+.drag-handle:active { cursor: grabbing; }
+.todo-item.dragging { opacity: 0.6; position: relative; z-index: 1; box-shadow: 0 4px 14px rgb(0 0 0 / 0.15); }
+.cal-chip.dragging { opacity: 0.35; }
+.cal-day .cal-chip { cursor: grab; }
+.cal-day.drop-over { outline: 2px dashed var(--accent); outline-offset: -2px; background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.drag-ghost { display: inline-block; max-width: 220px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.2); cursor: grabbing; }
+/* 주간 리뷰 */
+.review .cal-header .today-title { margin: 0; }
+.review-empty { margin: 4px 0 0; }
+.review-actions { margin-top: 16px; }
+/* 반복 */
+.repeat-mark { margin-left: 6px; font-size: 0.8rem; cursor: help; }
+.recurrence { display: flex; flex-direction: column; gap: 8px; }
+.interval-input { width: 64px; }
+.ghost.on { color: var(--accent); }
 
 .priority { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 .p-high { background: var(--high); }

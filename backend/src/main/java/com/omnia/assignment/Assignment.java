@@ -9,6 +9,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -38,6 +39,9 @@ public class Assignment extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private AssignmentStatus status = AssignmentStatus.RECEIVED;
+
+    /** 완료한 시각 (완료가 아니면 null) — 주간 리뷰용, 기기에서 정한다 */
+    private Instant completedAt;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
@@ -108,4 +112,9 @@ public class Assignment extends BaseEntity {
     public Priority getPriority() { return priority; }
     public String getInstructions() { return instructions; }
     public String getResult() { return result; }
+    public Instant getCompletedAt() { return completedAt; }
+
+    public void setCompletedAt(Instant completedAt) {
+        this.completedAt = status == AssignmentStatus.DONE ? completedAt : null;
+    }
 }

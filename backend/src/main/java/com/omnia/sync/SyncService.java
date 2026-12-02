@@ -3,6 +3,7 @@ package com.omnia.sync;
 import com.omnia.assignment.Assignment;
 import com.omnia.assignment.AssignmentRepository;
 import com.omnia.common.BaseEntity;
+import com.omnia.common.Recurrence;
 import com.omnia.common.SyncRepository;
 import com.omnia.note.Note;
 import com.omnia.note.NoteRepository;
@@ -61,8 +62,11 @@ public class SyncService {
 
         List<SyncDto.TodoItem> todos = new Kind<>(todoRepository, Todo::new, SyncDto.TodoItem::from)
                 .run(userId, req.todos(), since, rejected, (in, t) -> {
-                    if (invalidText(in.title(), TITLE_MAX)) return false;
-                    t.applySync(in.title().strip(), Boolean.TRUE.equals(in.done()), in.dueDate(), in.priority(), in.memo());
+                    if (invalidText(in.title(), TITLE_MAX) || !Recurrence.isValid(in.recurrence())) return false;
+                    t.applySync(in.title().strip(), Boolean.TRUE.equals(in.done()), in.dueDate(), in.priority(), in.memo(),
+                            in.recurrence());
+                    t.setCompletedAt(in.completedAt());
+                    t.setSortOrder(in.sortOrder());
                     return true;
                 });
 
@@ -70,11 +74,12 @@ public class SyncService {
                 .run(userId, req.schedules(), since, rejected, (in, s) -> {
                     boolean allDay = Boolean.TRUE.equals(in.allDay());
                     LocalDateTime start = in.startAt();
-                    if (invalidText(in.title(), TITLE_MAX) || start == null) return false;
+                    if (invalidText(in.title(), TITLE_MAX) || start == null || !Recurrence.isValid(in.recurrence())) return false;
                     LocalDateTime end = in.endAt() != null ? in.endAt() : start;
                     boolean badRange = allDay ? end.toLocalDate().isBefore(start.toLocalDate()) : end.isBefore(start);
                     if (badRange) return false;
                     s.update(in.title().strip(), allDay, start, end, in.location(), in.memo());
+                    s.setRecurrence(in.recurrence());
                     return true;
                 });
 
@@ -84,6 +89,7 @@ public class SyncService {
                             || in.assignedDate() == null) return false;
                     a.update(in.title().strip(), in.requester().strip(), in.assignedDate(), in.dueDate(), in.dueTime(),
                             in.status(), in.priority(), in.instructions(), in.result(), in.checklist());
+                    a.setCompletedAt(in.completedAt());
                     return true;
                 });
 

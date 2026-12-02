@@ -2,9 +2,10 @@
 import type { Assignment, AssignmentInput, AssignmentStatus } from '../api/assignment'
 import type { Note, NoteInput } from '../api/note'
 import { KINDS, type Kind, type SyncItems, type SyncResponse } from '../api/sync'
-import type { Schedule, ScheduleInput } from '../api/schedule'
+import type { Schedule, ScheduleInput, ScheduleOccurrence } from '../api/schedule'
 import type { Todo, TodoInput } from '../api/todo'
-import { addDays, datePart, today as todayStr } from '../lib/date'
+import { addDays, datePart, localDate, today as todayStr, weekStart } from '../lib/date'
+import { daysBetween, nextDue, normalizeRule, occurrencesBetween } from '../lib/recurrence'
 import { uuid } from '../lib/uuid'
 import { getAll, getOne, promisify, transaction } from './idb'
 
@@ -63,27 +64,131 @@ const remove = (kind: Kind, id: string) => patch(kind, id, { deleted: true })
 
 // ─── 할 일 ─────────────────────────────────────────────────
 
-/** 미완료 → 마감일(없으면 뒤로) → 최근 생성 순 */
+/**
+ * 미완료 → (직접 정렬 전 항목이 위: 마감일 → 최근 생성) → 드래그로 정한 순서.
+ * 한 번도 드래그하지 않았으면 예전처럼 마감일·생성순.
+ */
 export async function listTodos(): Promise<Todo[]> {
+  const order = (t: Todo) => t.sortOrder ?? null
   return (await alive('todos')).sort((a, b) =>
     Number(a.done) - Number(b.done)
+    || Number(order(a) !== null) - Number(order(b) !== null)
+    || (order(a) ?? 0) - (order(b) ?? 0)
     || (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999')
     || b.createdAt.localeCompare(a.createdAt))
 }
 
-export const createTodo = (input: TodoInput) => create('todos', { ...input, done: false })
-export const updateTodo = (id: string, input: TodoInput) => patch('todos', id, input)
+/** 드래그 결과: 보이는 순서대로 0,1,2… 번호를 다시 매긴다 (바뀐 항목만 저장, 알림은 한 번) */
+export async function reorderTodos(ids: string[]) {
+  const t = now()
+  let changed = 0
+  await transaction(['todos'], 'readwrite', async (tx) => {
+    const store = tx.objectStore('todos')
+    for (const [i, id] of ids.entries()) {
+      const cur = await promisify(store.get(id) as IDBRequest<Local<Todo> | undefined>)
+      if (!cur || cur.sortOrder === i) continue
+      await promisify(store.put({ ...cur, sortOrder: i, editedAt: t, dirty: 1 }))
+      changed++
+    }
+  })
+  if (changed) notify(true)
+}
+
+/** 캘린더에서 할 일 마감일 옮기기 */
+export const moveTodoDue = (id: string, date: string) => patch('todos', id, { dueDate: date })
+
+/** 반복은 마감일이 있어야 의미가 있다 */
+const todoFields = (input: TodoInput): TodoInput =>
+  ({ ...input, recurrence: input.dueDate ? normalizeRule(input.recurrence) : null })
+
+export const createTodo = (input: TodoInput) => create('todos', { ...todoFields(input), done: false })
+
+export async function updateTodo(id: string, input: TodoInput) {
+  const cur = await getOne<Todo>('todos', id)
+  const fields = todoFields(input)
+  // 마감일을 직접 바꾸면 그 날짜가 새 기준일
+  if (fields.recurrence && cur && cur.dueDate !== fields.dueDate) fields.recurrence = { ...fields.recurrence, anchor: null }
+  await patch('todos', id, fields)
+}
+
+/**
+ * 완료 토글. 반복 할 일을 완료하면 다음 회차를 새 할 일로 만들고,
+ * 완료한 항목은 반복을 떼어 기록으로 남긴다 (다시 미완료로 돌려도 회차가 두 번 생기지 않게).
+ */
 export async function toggleTodo(id: string) {
   const cur = await getOne<Todo>('todos', id)
-  await patch('todos', id, { done: !cur?.done })
+  if (!cur) return
+  const rule = normalizeRule(cur.recurrence)
+  if (!cur.done && rule && cur.dueDate) {
+    const next = nextDue(rule, cur.dueDate, todayStr())
+    if (next) {
+      await create('todos', {
+        title: cur.title, priority: cur.priority, memo: cur.memo, done: false, sortOrder: cur.sortOrder ?? null,
+        dueDate: next, recurrence: { ...rule, anchor: rule.anchor ?? cur.dueDate },
+      })
+    }
+    await patch('todos', id, { done: true, recurrence: null, completedAt: now() })
+    return
+  }
+  await patch('todos', id, { done: !cur.done, completedAt: cur.done ? null : now() })
 }
 export const deleteTodo = (id: string) => remove('todos', id)
 
 // ─── 일정 ──────────────────────────────────────────────────
 
-export const createSchedule = (input: ScheduleInput) => create('schedules', input)
-export const updateSchedule = (id: string, input: ScheduleInput) => patch('schedules', id, input)
+const scheduleFields = (input: ScheduleInput): ScheduleInput => ({ ...input, recurrence: normalizeRule(input.recurrence) })
+
+export const createSchedule = (input: ScheduleInput) => create('schedules', scheduleFields(input))
+export const updateSchedule = (id: string, input: ScheduleInput) => patch('schedules', id, scheduleFields(input))
 export const deleteSchedule = (id: string) => remove('schedules', id)
+
+/** 반복 일정에서 한 회차만 삭제 (건너뛸 날짜로 추가) */
+export async function deleteScheduleOccurrence(id: string, date: string) {
+  const cur = await getOne<Schedule>('schedules', id)
+  const rule = normalizeRule(cur?.recurrence)
+  if (!rule) return remove('schedules', id)
+  await patch('schedules', id, { recurrence: { ...rule, except: [...new Set([...rule.except, date])].sort() } })
+}
+
+/**
+ * 캘린더에서 일정 옮기기: fromDay 칸에서 toDay 칸으로 끌어 놓은 만큼 날짜를 민다 (시각·길이 유지).
+ * 반복 일정의 한 회차면 그 회차만 빼고(건너뛸 날짜) 옮긴 날짜에 따로 하나 만든다.
+ */
+export async function moveSchedule(id: string, fromDay: string, toDay: string, occurrence?: string) {
+  const shift = daysBetween(fromDay, toDay)
+  if (shift === 0) return
+  const cur = await getOne<Schedule>('schedules', id)
+  if (!cur) return
+  const move = (dt: string) => addDays(datePart(dt), shift) + dt.slice(10)
+  const rule = normalizeRule(cur.recurrence)
+  if (rule && occurrence) {
+    const span = daysBetween(datePart(cur.startAt), datePart(cur.endAt))
+    const startAt = occurrence + cur.startAt.slice(10)
+    const endAt = addDays(occurrence, span) + cur.endAt.slice(10)
+    await create('schedules', {
+      title: cur.title, allDay: cur.allDay, location: cur.location, memo: cur.memo, recurrence: null,
+      startAt: move(startAt), endAt: move(endAt),
+    })
+    await deleteScheduleOccurrence(id, occurrence)
+    return
+  }
+  await patch('schedules', id, { startAt: move(cur.startAt), endAt: move(cur.endAt) })
+}
+
+/** 반복 일정을 from~to 에 걸친 회차들로 펼친다 (반복 없는 일정은 그대로, 기간 밖이면 제외) */
+function expandSchedule(s: Schedule, from: string, to: string): ScheduleOccurrence[] {
+  const rule = normalizeRule(s.recurrence)
+  const startDay = datePart(s.startAt)
+  if (!rule) return datePart(s.startAt) <= to && datePart(s.endAt) >= from ? [s] : []
+  const span = daysBetween(startDay, datePart(s.endAt)) // 여러 날 일정: 회차마다 같은 길이
+  return occurrencesBetween(rule, startDay, addDays(from, -span), to).map((day) => ({
+    ...s,
+    startAt: day + s.startAt.slice(10),
+    endAt: addDays(day, span) + s.endAt.slice(10),
+    occurrence: day,
+    series: s,
+  }))
+}
 
 // ─── 업무 지시 ──────────────────────────────────────────────
 
@@ -101,9 +206,25 @@ export async function listAssignments(): Promise<Assignment[]> {
     || b.assignedDate.localeCompare(a.assignedDate))
 }
 
-export const createAssignment = (input: AssignmentInput) => create('assignments', input)
-export const updateAssignment = (id: string, input: AssignmentInput) => patch('assignments', id, input)
-export const setAssignmentStatus = (id: string, status: AssignmentStatus) => patch('assignments', id, { status })
+export const createAssignment = (input: AssignmentInput) =>
+  create('assignments', { ...input, completedAt: input.status === 'DONE' ? now() : null })
+
+/** 상태가 완료로 바뀌면 완료 시각 기록, 완료에서 벗어나면 지움 */
+async function withCompletion(id: string, status: AssignmentStatus): Promise<Partial<Assignment>> {
+  const cur = await getOne<Assignment>('assignments', id)
+  if (status !== 'DONE') return { completedAt: null }
+  return { completedAt: cur?.status === 'DONE' ? cur.completedAt ?? null : now() }
+}
+
+export async function updateAssignment(id: string, input: AssignmentInput) {
+  await patch('assignments', id, { ...input, ...(await withCompletion(id, input.status)) })
+}
+/** 캘린더에서 업무 기한 옮기기 */
+export const moveAssignmentDue = (id: string, date: string) => patch('assignments', id, { dueDate: date })
+
+export async function setAssignmentStatus(id: string, status: AssignmentStatus) {
+  await patch('assignments', id, { status, ...(await withCompletion(id, status)) })
+}
 export const deleteAssignment = (id: string) => remove('assignments', id)
 
 /** 체크리스트 한 줄 완료 토글 */
@@ -140,7 +261,8 @@ export const deleteNote = (id: string) => remove('notes', id)
 // ─── 캘린더 ─────────────────────────────────────────────────
 
 export interface CalendarData {
-  schedules: Schedule[]
+  /** 반복 일정은 회차별로 펼쳐져 있다 */
+  schedules: ScheduleOccurrence[]
   /** 기한이 기간 안에 있는 업무 */
   assignments: Assignment[]
   /** 마감일이 기간 안에 있는 할 일 */
@@ -153,7 +275,7 @@ export async function listCalendar(from: string, to: string): Promise<CalendarDa
   const inRange = (d: string | null) => !!d && from <= d && d <= to
   return {
     schedules: schedules
-      .filter((s) => datePart(s.startAt) <= to && datePart(s.endAt) >= from)
+      .flatMap((s) => expandSchedule(s, from, to))
       .sort((a, b) =>
         a.startAt.localeCompare(b.startAt)
         || Number(b.allDay) - Number(a.allDay)
@@ -171,7 +293,7 @@ export interface TodayData {
   overdueAssignments: Assignment[]
   overdueTodos: Todo[]
   /** 오늘에 걸친 일정 */
-  schedules: Schedule[]
+  schedules: ScheduleOccurrence[]
   dueAssignments: Assignment[]
   dueTodos: Todo[]
   /** 진행중(기한이 오늘·지남인 것 제외) */
@@ -208,6 +330,65 @@ export async function loadToday(): Promise<TodayData> {
     },
     pinnedNotes: notes.filter((n) => n.pinned),
     empty,
+  }
+}
+
+// ─── 주간 리뷰 ──────────────────────────────────────────────
+
+export interface WeekData {
+  /** 월요일 ~ 일요일 */
+  start: string
+  end: string
+  isCurrent: boolean
+  /** 이 주에 완료한 할 일·업무 (완료 시각 기준, 기능 이전 항목은 마지막 수정 시각) */
+  doneTodos: Todo[]
+  doneAssignments: Assignment[]
+  /** 이 주에 지시받은 업무 */
+  newAssignments: Assignment[]
+  schedules: ScheduleOccurrence[]
+  /** 이 주에 쓴 메모 */
+  notes: Note[]
+  /** 지금 기준: 기한이 이 주 안이거나 그 전인데 끝나지 않은 일 (지난 주를 봐도 아직 안 끝난 것만) */
+  overdueTodos: Todo[]
+  overdueAssignments: Assignment[]
+  inProgress: Assignment[]
+  onHold: Assignment[]
+  /** 다음 주 (일정 + 끝나지 않은 기한) */
+  next: CalendarData
+}
+
+const completedOn = (x: { completedAt?: string | null; editedAt: string }) => localDate(x.completedAt ?? x.editedAt)
+
+export async function loadWeek(anyDay: string): Promise<WeekData> {
+  const start = weekStart(anyDay)
+  const end = addDays(start, 6)
+  const today = todayStr()
+  const inWeek = (d: string | null | undefined) => !!d && start <= d && d <= end
+  const [todos, assignments, notes, cal, next] = await Promise.all([
+    listTodos(), listAssignments(), listNotes(), listCalendar(start, end), listCalendar(addDays(start, 7), addDays(start, 13)),
+  ])
+  const open = assignments.filter((a) => a.status !== 'DONE')
+  const byCompleted = <T extends { completedAt?: string | null; editedAt: string }>(a: T, b: T) =>
+    (a.completedAt ?? a.editedAt).localeCompare(b.completedAt ?? b.editedAt)
+  const lateBy = (due: string | null) => !!due && due <= end && due < today
+  return {
+    start,
+    end,
+    isCurrent: inWeek(today),
+    doneTodos: todos.filter((t) => t.done && inWeek(completedOn(t))).sort(byCompleted),
+    doneAssignments: assignments.filter((a) => a.status === 'DONE' && inWeek(completedOn(a))).sort(byCompleted),
+    newAssignments: assignments.filter((a) => inWeek(a.assignedDate)),
+    schedules: cal.schedules,
+    notes: notes.filter((n) => inWeek(localDate(n.createdAt))),
+    overdueTodos: todos.filter((t) => !t.done && lateBy(t.dueDate)),
+    overdueAssignments: open.filter((a) => lateBy(a.dueDate)),
+    inProgress: open.filter((a) => a.status === 'IN_PROGRESS'),
+    onHold: open.filter((a) => a.status === 'ON_HOLD'),
+    next: {
+      schedules: next.schedules,
+      assignments: next.assignments.filter((a) => a.status !== 'DONE'),
+      todos: next.todos.filter((t) => !t.done),
+    },
   }
 }
 

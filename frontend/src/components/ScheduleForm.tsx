@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import type { Schedule, ScheduleInput } from '../api/schedule'
 import { datePart, timePart } from '../lib/date'
+import { normalizeRule, type Recurrence } from '../lib/recurrence'
+import RecurrenceEditor from './RecurrenceEditor'
 
 interface Props {
-  /** 수정 시 기존 일정, 추가 시 생략 */
+  /** 수정 시 기존 일정(반복 일정이면 원본), 추가 시 생략 */
   initial?: Schedule
   /** 추가 시 기본 날짜 */
   defaultDate: string
@@ -21,6 +23,7 @@ interface FormState {
   endTime: string
   location: string
   memo: string
+  recurrence: Recurrence | null
 }
 
 function toState(s: Schedule | undefined, date: string): FormState {
@@ -29,7 +32,7 @@ function toState(s: Schedule | undefined, date: string): FormState {
       title: '', allDay: false,
       startDate: date, startTime: '09:00',
       endDate: date, endTime: '10:00',
-      location: '', memo: '',
+      location: '', memo: '', recurrence: null,
     }
   }
   return {
@@ -41,6 +44,7 @@ function toState(s: Schedule | undefined, date: string): FormState {
     endTime: s.allDay ? '10:00' : timePart(s.endAt),
     location: s.location ?? '',
     memo: s.memo ?? '',
+    recurrence: normalizeRule(s.recurrence),
   }
 }
 
@@ -68,6 +72,7 @@ export default function ScheduleForm({ initial, defaultDate, submitLabel = '추�
       endAt,
       location: form.location.trim() || null,
       memo: form.memo.trim() || null,
+      recurrence: form.recurrence,
     })
     if (!onCancel) {
       setForm(toState(undefined, defaultDate))
@@ -113,6 +118,8 @@ export default function ScheduleForm({ initial, defaultDate, submitLabel = '추�
           <input type="time" required value={form.endTime} onChange={(e) => set({ endTime: e.target.value })} />
         )}
       </div>
+      <RecurrenceEditor value={form.recurrence} start={form.startDate} onChange={(recurrence) => set({ recurrence })} />
+      {initial?.recurrence && <p className="muted small-text">🔁 반복 일정 전체가 함께 바뀌어요.</p>}
       <div className="form-row">
         <button type="button" className="ghost" onClick={() => setShowMore((v) => !v)}>
           {showMore ? '장소·메모 닫기' : '장소·메모'}

@@ -27,6 +27,16 @@ export function monthGrid(year: number, month: number): string[] {
 export const datePart = (dt: string) => dt.slice(0, 10)
 export const timePart = (dt: string) => dt.slice(11, 16)
 
+/** 그 날이 속한 주의 월요일 */
+export function weekStart(date: string): string {
+  const [y, m, d] = date.split('-').map(Number)
+  const day = new Date(y, m - 1, d).getDay() // 0=일
+  return addDays(date, day === 0 ? -6 : 1 - day)
+}
+
+/** ISO 시각 → 이 기기 기준 날짜 */
+export const localDate = (iso: string) => ymd(new Date(iso))
+
 export const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토']
 
 export function formatDayTitle(date: string): string {

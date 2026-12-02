@@ -1,13 +1,16 @@
+import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { useCallback, useMemo, useState } from 'react'
 import { STATUS_LABEL, STATUS_ORDER, type Assignment } from '../api/assignment'
-import type { Schedule } from '../api/schedule'
+import type { ScheduleOccurrence } from '../api/schedule'
 import type { Todo } from '../api/todo'
 import { useLiveQuery } from '../db/hooks'
 import {
-  createSchedule, deleteSchedule, listCalendar, setAssignmentStatus, toggleTodo, updateSchedule,
+  createSchedule, deleteSchedule, deleteScheduleOccurrence, listCalendar, moveAssignmentDue, moveSchedule, moveTodoDue,
+  setAssignmentStatus, toggleTodo, updateSchedule,
 } from '../db/store'
 import { WEEKDAYS, datePart, formatDayTitle, monthGrid, today } from '../lib/date'
 import { isOverdue } from '../lib/due'
+import { DragHandle, DraggableChip, DroppableDay, type DragItem } from './CalendarDnd'
 import ScheduleForm from './ScheduleForm'
 import ScheduleItem from './ScheduleItem'
 import StatusSelect from './StatusSelect'
@@ -21,30 +24,36 @@ interface Props {
 const MAX_CHIPS = 3
 
 /** 해당 날짜에 걸쳐 있는 일정인지 */
-const covers = (s: Schedule, day: string) => datePart(s.startAt) <= day && day <= datePart(s.endAt)
+const covers = (s: ScheduleOccurrence, day: string) => datePart(s.startAt) <= day && day <= datePart(s.endAt)
 
 /** 캘린더 칸에 들어가는 항목 하나 (일정 / 업무 기한 / 할 일 마감) */
 interface Chip {
   key: string
-  label: string
   className: string
+  drag: DragItem
 }
 
-function chipsFor(day: string, schedules: Schedule[], assignments: Assignment[], todos: Todo[]): Chip[] {
+/** 반복 일정은 회차마다 같은 id 라서 회차 날짜를 붙여 구분 */
+const occKey = (s: ScheduleOccurrence) => (s.occurrence ? `${s.id}:${s.occurrence}` : s.id)
+
+const scheduleDrag = (s: ScheduleOccurrence, day: string): DragItem =>
+  ({ kind: 'schedule', id: s.id, occurrence: s.occurrence, fromDay: day, label: s.series ? `🔁 ${s.title}` : s.title })
+
+function chipsFor(day: string, schedules: ScheduleOccurrence[], assignments: Assignment[], todos: Todo[]): Chip[] {
   return [
     ...schedules.filter((s) => covers(s, day)).map((s) => ({
-      key: s.id,
-      label: s.title,
+      key: occKey(s),
       className: `cal-chip ${s.allDay ? 'all-day' : ''}`,
+      drag: scheduleDrag(s, day),
     })),
     ...assignments.filter((a) => a.dueDate === day).map((a) => ({
       key: a.id,
-      label: `⏰ ${a.title}`,
+      drag: { kind: 'assignment' as const, id: a.id, fromDay: day, label: `⏰ ${a.title}` },
       className: `cal-chip task st-${a.status.toLowerCase()} ${isOverdue(a.dueDate, a.status === 'DONE') ? 'overdue' : ''}`,
     })),
     ...todos.filter((t) => t.dueDate === day).map((t) => ({
       key: t.id,
-      label: `${t.done ? '☑' : '☐'} ${t.title}`,
+      drag: { kind: 'todo' as const, id: t.id, fromDay: day, label: `${t.done ? '☑' : '☐'} ${t.title}` },
       className: `cal-chip todo ${t.done ? 'done' : ''}`,
     })),
   ]
@@ -78,12 +87,35 @@ export default function ScheduleView({ run, initialDate }: Props) {
     }
   }
 
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
+  const [dragging, setDragging] = useState<DragItem | null>(null)
+
+  /** 놓은 칸으로 옮기고 그 날짜를 선택 (반복 일정 회차는 그 회차만 따로 떼어 옮김) */
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    setDragging(null)
+    const item = active.data.current as DragItem | undefined
+    const to = over ? String(over.id) : null
+    if (!item || !to || to === item.fromDay) return
+    void run(async () => {
+      if (item.kind === 'schedule') await moveSchedule(item.id, item.fromDay, to, item.occurrence)
+      else if (item.kind === 'assignment') await moveAssignmentDue(item.id, to)
+      else await moveTodoDue(item.id, to)
+      selectDay(to)
+    })
+  }
+
   const todayStr = today()
   const daySchedules = schedules.filter((s) => covers(s, selected))
   const dayAssignments = assignments.filter((a) => a.dueDate === selected)
   const dayTodos = todos.filter((t) => t.dueDate === selected)
 
   return (
+    <DndContext
+      sensors={sensors}
+      onDragStart={({ active }) => setDragging((active.data.current as DragItem | undefined) ?? null)}
+      onDragEnd={onDragEnd}
+      onDragCancel={() => setDragging(null)}
+    >
     <div className="schedule-layout">
       <section className="calendar">
         <div className="cal-header">
@@ -115,14 +147,14 @@ export default function ScheduleView({ run, initialDate }: Props) {
               todos.some((t) => t.dueDate === day && !t.done) && 'dot-todo',
             ].filter(Boolean) as string[]
             return (
-              <button key={day} className={cls} onClick={() => selectDay(day)}>
+              <DroppableDay key={day} day={day} className={cls} onClick={() => selectDay(day)}>
                 <span className="cal-date">{Number(day.slice(8))}</span>
-                {chips.slice(0, MAX_CHIPS).map((c) => <span key={c.key} className={c.className}>{c.label}</span>)}
+                {chips.slice(0, MAX_CHIPS).map((c) => <DraggableChip key={c.key} item={c.drag} className={c.className} />)}
                 {chips.length > MAX_CHIPS && <span className="cal-more">+{chips.length - MAX_CHIPS}</span>}
                 {dots.length > 0 && (
                   <span className="cal-dots">{dots.map((d) => <span key={d} className={`cal-dot ${d}`} />)}</span>
                 )}
-              </button>
+              </DroppableDay>
             )
           })}
         </div>
@@ -151,11 +183,13 @@ export default function ScheduleView({ run, initialDate }: Props) {
           <ul className="todo-list">
             {daySchedules.map((s) => (
               <ScheduleItem
-                key={s.id}
+                key={occKey(s)}
                 schedule={s}
                 day={selected}
                 onSave={(input) => run(() => updateSchedule(s.id, input))}
                 onDelete={() => run(() => deleteSchedule(s.id))}
+                onDeleteOccurrence={s.occurrence ? () => run(() => deleteScheduleOccurrence(s.id, s.occurrence!)) : undefined}
+                handle={<DragHandle item={scheduleDrag(s, selected)} />}
               />
             ))}
           </ul>
@@ -168,6 +202,7 @@ export default function ScheduleView({ run, initialDate }: Props) {
               {dayAssignments.map((a) => (
                 <li key={a.id} className={`todo-item ${a.status === 'DONE' ? 'done' : ''}`} data-item-id={a.id}>
                   <div className="todo-main">
+                    <DragHandle item={{ kind: 'assignment', id: a.id, fromDay: selected, label: `⏰ ${a.title}` }} />
                     <StatusSelect status={a.status} onChange={(status) => run(() => setAssignmentStatus(a.id, status))} />
                     <span className="todo-title">{a.title}</span>
                     <span className="muted small-text">
@@ -187,6 +222,7 @@ export default function ScheduleView({ run, initialDate }: Props) {
               {dayTodos.map((t) => (
                 <li key={t.id} className={`todo-item ${t.done ? 'done' : ''}`} data-item-id={t.id}>
                   <div className="todo-main">
+                    <DragHandle item={{ kind: 'todo', id: t.id, fromDay: selected, label: `☐ ${t.title}` }} />
                     <input type="checkbox" checked={t.done} onChange={() => run(() => toggleTodo(t.id))} aria-label="완료" />
                     <span className="todo-title">{t.title}</span>
                   </div>
@@ -197,5 +233,9 @@ export default function ScheduleView({ run, initialDate }: Props) {
         )}
       </section>
     </div>
+    <DragOverlay dropAnimation={null}>
+      {dragging && <span className="cal-chip drag-ghost">{dragging.label}</span>}
+    </DragOverlay>
+    </DndContext>
   )
 }

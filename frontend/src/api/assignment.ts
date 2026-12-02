@@ -33,6 +33,8 @@ export interface Assignment {
   instructions: string | null
   result: string | null
   checklist: ChecklistItem[]
+  /** 완료(DONE)한 시각 (ISO, 완료가 아니면 null. 기능 이전 항목은 undefined) */
+  completedAt?: string | null
   deleted: boolean
   createdAt: string
   editedAt: string

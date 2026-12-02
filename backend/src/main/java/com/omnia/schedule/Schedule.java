@@ -1,7 +1,10 @@
 package com.omnia.schedule;
 
 import com.omnia.common.BaseEntity;
+import com.omnia.common.Recurrence;
+import com.omnia.common.RecurrenceConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
@@ -36,6 +39,11 @@ public class Schedule extends BaseEntity {
     @Column(columnDefinition = "TEXT")
     private String memo;
 
+    /** 반복 규칙 (startAt 기준). 회차 펼치기는 기기에서 한다 */
+    @Convert(converter = RecurrenceConverter.class)
+    @Column(columnDefinition = "TEXT")
+    private Recurrence recurrence;
+
     protected Schedule() {
     }
 
@@ -66,4 +74,9 @@ public class Schedule extends BaseEntity {
     public LocalDateTime getEndAt() { return endAt; }
     public String getLocation() { return location; }
     public String getMemo() { return memo; }
+    public Recurrence getRecurrence() { return recurrence; }
+
+    public void setRecurrence(Recurrence recurrence) {
+        this.recurrence = Recurrence.normalize(recurrence);
+    }
 }

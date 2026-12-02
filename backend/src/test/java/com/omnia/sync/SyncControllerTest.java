@@ -206,4 +206,73 @@ class SyncControllerTest {
                 .andExpect(jsonPath("$.rejected.length()").value(2))
                 .andExpect(jsonPath("$.todos.length()").value(0));
     }
+
+    @Test
+    void recurrenceRoundTripAndNormalized() throws Exception {
+        String scheduleId = UUID.randomUUID().toString();
+        String todoId = UUID.randomUUID().toString();
+        String noDueTodo = UUID.randomUUID().toString();
+        sync("""
+                {"schedules":[{"id":"%s","title":"주간 회의","startAt":"2026-12-07T10:00:00","endAt":"2026-12-07T11:00:00",
+                   "recurrence":{"freq":"WEEKLY","weekdays":[3,1,1],"except":["2026-12-21","2026-12-14","2026-12-21"]},
+                   "editedAt":"2026-12-01T01:00:00Z"}],
+                 "todos":[{"id":"%s","title":"월간 보고","dueDate":"2026-12-31",
+                   "recurrence":{"freq":"MONTHLY","interval":1,"until":"2027-06-30","anchor":"2026-10-31"},"editedAt":"2026-12-01T01:00:00Z"},
+                  {"id":"%s","title":"마감 없음","recurrence":{"freq":"DAILY"},"editedAt":"2026-12-01T01:00:00Z"}]}
+                """.formatted(scheduleId, todoId, noDueTodo))
+                .andExpect(jsonPath("$.rejected.length()").value(0))
+                .andExpect(jsonPath("$.schedules[0].recurrence.freq").value("WEEKLY"))
+                .andExpect(jsonPath("$.schedules[0].recurrence.interval").value(1))
+                .andExpect(jsonPath("$.schedules[0].recurrence.weekdays.length()").value(2))
+                .andExpect(jsonPath("$.schedules[0].recurrence.weekdays[0]").value(1))
+                .andExpect(jsonPath("$.schedules[0].recurrence.except[0]").value("2026-12-14"))
+                .andExpect(jsonPath("$.schedules[0].recurrence.except.length()").value(2))
+                .andExpect(jsonPath("$.todos[?(@.title=='월간 보고')].recurrence.until").value(hasItem("2027-06-30")))
+                // 마감일 없는 할 일은 반복 규칙을 버린다
+                .andExpect(jsonPath("$.todos[?(@.title=='마감 없음')].recurrence").value(hasItem((Object) null)));
+
+        // DB 왕복 후(다음 동기화)에도 그대로
+        sync("{\"since\":null}")
+                .andExpect(jsonPath("$.schedules[0].recurrence.weekdays[1]").value(3))
+                .andExpect(jsonPath("$.todos[?(@.title=='월간 보고')].recurrence.freq").value(hasItem("MONTHLY")))
+                .andExpect(jsonPath("$.todos[?(@.title=='월간 보고')].recurrence.anchor").value(hasItem("2026-10-31")));
+
+        // 반복 규칙 해제
+        sync("""
+                {"schedules":[{"id":"%s","title":"주간 회의","startAt":"2026-12-07T10:00:00","endAt":"2026-12-07T11:00:00",
+                   "recurrence":null,"editedAt":"2026-12-02T01:00:00Z"}]}
+                """.formatted(scheduleId))
+                .andExpect(jsonPath("$.schedules[0].recurrence").doesNotExist());
+    }
+
+    @Test
+    void completedAtKeptOnlyWhenDone() throws Exception {
+        String done = UUID.randomUUID().toString();
+        String open = UUID.randomUUID().toString();
+        String task = UUID.randomUUID().toString();
+        sync("""
+                {"todos":[{"id":"%s","title":"done","done":true,"completedAt":"2026-12-02T03:00:00Z","sortOrder":1.5,"editedAt":"2026-12-02T03:00:00Z"},
+                          {"id":"%s","title":"open","done":false,"completedAt":"2026-12-02T03:00:00Z","editedAt":"2026-12-02T03:00:00Z"}],
+                 "assignments":[{"id":"%s","title":"t","requester":"r","assignedDate":"2026-12-01","status":"DONE","priority":"LOW",
+                                 "completedAt":"2026-12-02T04:00:00Z","editedAt":"2026-12-02T04:00:00Z"}]}
+                """.formatted(done, open, task))
+                .andExpect(jsonPath("$.todos[?(@.title=='done')].completedAt").value(hasItem("2026-12-02T03:00:00Z")))
+                .andExpect(jsonPath("$.todos[?(@.title=='open')].completedAt").value(hasItem((Object) null)))
+                .andExpect(jsonPath("$.todos[?(@.title=='done')].sortOrder").value(hasItem(1.5)))
+                .andExpect(jsonPath("$.todos[?(@.title=='open')].sortOrder").value(hasItem((Object) null)))
+                .andExpect(jsonPath("$.assignments[0].completedAt").value("2026-12-02T04:00:00Z"));
+    }
+
+    @Test
+    void invalidRecurrenceIsRejected() throws Exception {
+        String a = UUID.randomUUID().toString();
+        String b = UUID.randomUUID().toString();
+        sync("""
+                {"schedules":[{"id":"%s","title":"잘못된 간격","startAt":"2026-12-07T10:00:00","endAt":"2026-12-07T11:00:00",
+                   "recurrence":{"freq":"DAILY","interval":0},"editedAt":"2026-12-01T01:00:00Z"}],
+                 "todos":[{"id":"%s","title":"잘못된 요일","dueDate":"2026-12-07",
+                   "recurrence":{"freq":"WEEKLY","weekdays":[7]},"editedAt":"2026-12-01T01:00:00Z"}]}
+                """.formatted(a, b))
+                .andExpect(jsonPath("$.rejected.length()").value(2));
+    }
 }

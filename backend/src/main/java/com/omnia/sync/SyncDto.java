@@ -3,6 +3,7 @@ package com.omnia.sync;
 import com.omnia.assignment.Assignment;
 import com.omnia.assignment.AssignmentStatus;
 import com.omnia.assignment.ChecklistItem;
+import com.omnia.common.Recurrence;
 import com.omnia.note.Note;
 import com.omnia.schedule.Schedule;
 import com.omnia.todo.Priority;
@@ -65,6 +66,9 @@ public final class SyncDto {
             LocalDate dueDate,
             Priority priority,
             String memo,
+            Recurrence recurrence,
+            Instant completedAt,
+            Double sortOrder,
             Boolean deleted,
             Instant createdAt,
             @NotNull Instant editedAt,
@@ -72,6 +76,7 @@ public final class SyncDto {
     ) implements Item {
         public static TodoItem from(Todo t) {
             return new TodoItem(t.getId(), t.getTitle(), t.isDone(), t.getDueDate(), t.getPriority(), t.getMemo(),
+                    t.getRecurrence(), t.getCompletedAt(), t.getSortOrder(),
                     t.isDeleted(), t.getCreatedAt(), t.getEditedAt(), t.getUpdatedAt());
         }
     }
@@ -84,6 +89,7 @@ public final class SyncDto {
             LocalDateTime endAt,
             String location,
             String memo,
+            Recurrence recurrence,
             Boolean deleted,
             Instant createdAt,
             @NotNull Instant editedAt,
@@ -91,7 +97,7 @@ public final class SyncDto {
     ) implements Item {
         public static ScheduleItem from(Schedule s) {
             return new ScheduleItem(s.getId(), s.getTitle(), s.isAllDay(), s.getStartAt(), s.getEndAt(),
-                    s.getLocation(), s.getMemo(), s.isDeleted(), s.getCreatedAt(), s.getEditedAt(), s.getUpdatedAt());
+                    s.getLocation(), s.getMemo(), s.getRecurrence(), s.isDeleted(), s.getCreatedAt(), s.getEditedAt(), s.getUpdatedAt());
         }
     }
 
@@ -107,6 +113,7 @@ public final class SyncDto {
             String instructions,
             String result,
             List<ChecklistItem> checklist,
+            Instant completedAt,
             Boolean deleted,
             Instant createdAt,
             @NotNull Instant editedAt,
@@ -115,6 +122,7 @@ public final class SyncDto {
         public static AssignmentItem from(Assignment a) {
             return new AssignmentItem(a.getId(), a.getTitle(), a.getRequester(), a.getAssignedDate(), a.getDueDate(),
                     a.getDueTime(), a.getStatus(), a.getPriority(), a.getInstructions(), a.getResult(), a.getChecklist(),
+                    a.getCompletedAt(),
                     a.isDeleted(), a.getCreatedAt(), a.getEditedAt(), a.getUpdatedAt());
         }
     }

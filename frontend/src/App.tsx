@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import AssignmentView from './components/AssignmentView'
 import NotesView from './components/NotesView'
+import ReviewView from './components/ReviewView'
 import ScheduleView from './components/ScheduleView'
 import SearchView from './components/SearchView'
 import SettingsView from './components/SettingsView'
@@ -119,6 +120,7 @@ export default function App() {
       {error && <p className="error">{error}</p>}
 
       {tab === 'today' && <TodayView key={viewKey} run={run} go={go} />}
+      {tab === 'review' && <ReviewView key={viewKey} run={run} go={go} />}
       {tab === 'todo' && <TodoView key={viewKey} run={run} />}
       {tab === 'assignment' && <AssignmentView key={viewKey} run={run} focusId={nav.id} />}
       {tab === 'schedule' && <ScheduleView key={viewKey} run={run} initialDate={nav.date} />}

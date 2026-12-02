@@ -1,15 +1,22 @@
-import { useState } from 'react'
-import type { Schedule, ScheduleInput } from '../api/schedule'
+import { useState, type ReactNode } from 'react'
+import type { Schedule, ScheduleInput, ScheduleOccurrence } from '../api/schedule'
 import { datePart, timePart } from '../lib/date'
+import { describeRule, normalizeRule } from '../lib/recurrence'
 import Markdown from './Markdown'
 import ScheduleForm from './ScheduleForm'
 
 interface Props {
-  schedule: Schedule
+  /** 반복 일정이면 그 회차 (series = 원본) */
+  schedule: ScheduleOccurrence
   /** 목록을 보고 있는 날짜 (여러 날 일정의 시간 표시 기준) */
   day: string
   onSave: (input: ScheduleInput) => Promise<void>
+  /** 반복 일정 전체(또는 일반 일정) 삭제 */
   onDelete: () => void
+  /** 반복 일정의 이 회차만 삭제 */
+  onDeleteOccurrence?: () => void
+  /** 다른 날짜로 끌기 손잡이 */
+  handle?: ReactNode
 }
 
 function timeLabel(s: Schedule, day: string) {
@@ -25,16 +32,19 @@ function timeLabel(s: Schedule, day: string) {
   return '종일'
 }
 
-export default function ScheduleItem({ schedule, day, onSave, onDelete }: Props) {
+export default function ScheduleItem({ schedule, day, onSave, onDelete, onDeleteOccurrence, handle }: Props) {
   const [editing, setEditing] = useState(false)
   const [open, setOpen] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const series = schedule.series
+  const rule = normalizeRule(series?.recurrence)
   const hasDetail = Boolean(schedule.location || schedule.memo)
 
   if (editing) {
     return (
       <li className="todo-item editing" data-item-id={schedule.id}>
         <ScheduleForm
-          initial={schedule}
+          initial={series ?? schedule}
           defaultDate={day}
           submitLabel="저장"
           onSubmit={async (input) => {
@@ -50,18 +60,31 @@ export default function ScheduleItem({ schedule, day, onSave, onDelete }: Props)
   return (
     <li className="todo-item" data-item-id={schedule.id}>
       <div className="todo-main">
+        {handle}
         <span className="time-label">{timeLabel(schedule, day)}</span>
         <span className="todo-title" onClick={() => hasDetail && setOpen((v) => !v)}>
           {schedule.title}
           {hasDetail && <span className="memo-mark" title="장소·메모 있음">📝</span>}
+          {rule && series && (
+            <span className="repeat-mark" title={describeRule(rule, datePart(series.startAt))}>🔁</span>
+          )}
         </span>
-        <div className="actions">
-          <button className="ghost small" onClick={() => setEditing(true)}>수정</button>
-          <button className="ghost small danger" onClick={onDelete}>삭제</button>
-        </div>
+        {confirming ? (
+          <div className="actions">
+            <button className="ghost small danger" onClick={() => { setConfirming(false); onDeleteOccurrence?.() }}>이 날만</button>
+            <button className="ghost small danger" onClick={() => { setConfirming(false); onDelete() }}>반복 전체</button>
+            <button className="ghost small" onClick={() => setConfirming(false)}>취소</button>
+          </div>
+        ) : (
+          <div className="actions">
+            <button className="ghost small" onClick={() => setEditing(true)}>수정</button>
+            <button className="ghost small danger" onClick={() => (rule && onDeleteOccurrence ? setConfirming(true) : onDelete())}>삭제</button>
+          </div>
+        )}
       </div>
       {open && hasDetail && (
         <div className="memo">
+          {rule && series && <div>🔁 {describeRule(rule, datePart(series.startAt))}</div>}
           {schedule.location && <div>📍 {schedule.location}</div>}
           {schedule.memo && <Markdown text={schedule.memo} className="memo-text" />}
         </div>

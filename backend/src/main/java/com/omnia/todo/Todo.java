@@ -1,12 +1,16 @@
 package com.omnia.todo;
 
 import com.omnia.common.BaseEntity;
+import com.omnia.common.Recurrence;
+import com.omnia.common.RecurrenceConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -20,6 +24,12 @@ public class Todo extends BaseEntity {
     @Column(nullable = false)
     private boolean done = false;
 
+    /** 완료한 시각 (완료가 아니면 null) — 주간 리뷰용, 기기에서 정한다 */
+    private Instant completedAt;
+
+    /** 드래그로 정한 순서 (작을수록 위). null = 직접 정렬 전 */
+    private Double sortOrder;
+
     private LocalDate dueDate;
 
     @Enumerated(EnumType.STRING)
@@ -29,6 +39,11 @@ public class Todo extends BaseEntity {
     /** 마크다운 메모 */
     @Column(columnDefinition = "TEXT")
     private String memo;
+
+    /** 반복 규칙 (마감일 기준). 완료하면 기기에서 다음 회차 할 일을 만든다 */
+    @Convert(converter = RecurrenceConverter.class)
+    @Column(columnDefinition = "TEXT")
+    private Recurrence recurrence;
 
     protected Todo() {
     }
@@ -43,9 +58,11 @@ public class Todo extends BaseEntity {
         super(id, userId);
     }
 
-    public void applySync(String title, boolean done, LocalDate dueDate, Priority priority, String memo) {
+    public void applySync(String title, boolean done, LocalDate dueDate, Priority priority, String memo,
+                          Recurrence recurrence) {
         update(title, dueDate, priority, memo);
         this.done = done;
+        this.recurrence = dueDate != null ? Recurrence.normalize(recurrence) : null;
     }
 
     public void update(String title, LocalDate dueDate, Priority priority, String memo) {
@@ -64,4 +81,15 @@ public class Todo extends BaseEntity {
     public LocalDate getDueDate() { return dueDate; }
     public Priority getPriority() { return priority; }
     public String getMemo() { return memo; }
+    public Recurrence getRecurrence() { return recurrence; }
+    public Instant getCompletedAt() { return completedAt; }
+    public Double getSortOrder() { return sortOrder; }
+
+    public void setSortOrder(Double sortOrder) {
+        this.sortOrder = sortOrder != null && Double.isFinite(sortOrder) ? sortOrder : null;
+    }
+
+    public void setCompletedAt(Instant completedAt) {
+        this.completedAt = done ? completedAt : null;
+    }
 }
