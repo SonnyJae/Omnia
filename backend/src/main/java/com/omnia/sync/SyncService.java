@@ -102,6 +102,7 @@ public class SyncService {
                     boolean emptyContent = in.content() == null || in.content().isBlank();
                     if ((emptyTitle && emptyContent) || (!emptyTitle && in.title().strip().length() > TITLE_MAX)) return false;
                     n.update(emptyTitle ? null : in.title().strip(), in.content(), Boolean.TRUE.equals(in.pinned()), in.tags());
+                    n.setLinks(in.links());
                     return true;
                 });
 

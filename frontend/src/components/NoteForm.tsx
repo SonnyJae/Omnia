@@ -1,5 +1,7 @@
 import { useId, useState, type FormEvent, type KeyboardEvent } from 'react'
 import type { NoteInput } from '../api/note'
+import type { LinkTarget } from '../db/store'
+import { NoteLinkPicker } from './NoteLinks'
 
 interface Props {
   initial?: NoteInput
@@ -10,13 +12,15 @@ interface Props {
   submitLabel?: string
   onSubmit: (input: NoteInput) => Promise<void> | void
   onCancel?: () => void
+  /** 연결할 수 있는 업무·일정 */
+  targets?: LinkTarget[]
 }
 
 const cleanTag = (s: string) => s.replace(/^#+/, '').trim()
 
-export default function NoteForm({ initial, allTags, defaultTags = [], submitLabel = '저장', onSubmit, onCancel }: Props) {
-  const fresh = (): NoteInput => ({ title: '', content: '', pinned: false, tags: defaultTags })
-  const [form, setForm] = useState<NoteInput>(() => initial ?? fresh())
+export default function NoteForm({ initial, allTags, defaultTags = [], submitLabel = '저장', onSubmit, onCancel, targets = [] }: Props) {
+  const fresh = (): NoteInput => ({ title: '', content: '', pinned: false, tags: defaultTags, links: [] })
+  const [form, setForm] = useState<NoteInput>(() => (initial ? { ...initial, links: initial.links ?? [] } : fresh()))
   const [tagDraft, setTagDraft] = useState('')
   const listId = useId()
 
@@ -84,6 +88,7 @@ export default function NoteForm({ initial, allTags, defaultTags = [], submitLab
           {allTags.filter((t) => !form.tags.includes(t)).map((t) => <option key={t} value={t} />)}
         </datalist>
       </div>
+      {targets.length > 0 && <NoteLinkPicker links={form.links ?? []} targets={targets} onChange={(links) => set({ links })} />}
       <div className="form-row">
         <label className="check">
           <input type="checkbox" checked={form.pinned} onChange={(e) => set({ pinned: e.target.checked })} />

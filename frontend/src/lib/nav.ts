@@ -5,6 +5,8 @@ export interface NavTarget {
   tab: Tab
   id?: string
   date?: string
+  /** 메모: 열자마자 수정 상태로 */
+  edit?: boolean
 }
 
 export type Go = (target: NavTarget) => void

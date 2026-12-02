@@ -27,6 +27,12 @@ export function monthGrid(year: number, month: number): string[] {
 export const datePart = (dt: string) => dt.slice(0, 10)
 export const timePart = (dt: string) => dt.slice(11, 16)
 
+/** 그 날이 속한 주의 일요일 (캘린더는 일요일 시작) */
+export const sundayOf = (date: string) => {
+  const [y, m, d] = date.split('-').map(Number)
+  return addDays(date, -new Date(y, m - 1, d).getDay())
+}
+
 /** 그 날이 속한 주의 월요일 */
 export function weekStart(date: string): string {
   const [y, m, d] = date.split('-').map(Number)

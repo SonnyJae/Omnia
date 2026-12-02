@@ -135,13 +135,14 @@ public final class SyncDto {
             String content,
             Boolean pinned,
             List<String> tags,
+            List<String> links,
             Boolean deleted,
             Instant createdAt,
             @NotNull Instant editedAt,
             Instant updatedAt
     ) implements Item {
         public static NoteItem from(Note n) {
-            return new NoteItem(n.getId(), n.getTitle(), n.getContent(), n.isPinned(), n.getTags(),
+            return new NoteItem(n.getId(), n.getTitle(), n.getContent(), n.isPinned(), n.getTags(), n.getLinks(),
                     n.isDeleted(), n.getCreatedAt(), n.getEditedAt(), n.getUpdatedAt());
         }
     }

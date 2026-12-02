@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Assignment, AssignmentInput, AssignmentStatus } from '../api/assignment'
 import { dueLabel, isOverdue } from '../lib/due'
 import AssignmentForm from './AssignmentForm'
@@ -16,16 +16,20 @@ interface Props {
   /** 태그를 눌렀을 때 (그 태그로 걸러 보기) */
   onTag?: (tag: string) => void
   allTags?: string[]
+  /** 상세 맨 아래: 연결된 메모 (LinkedNotes) */
+  links?: ReactNode
+  /** 연결된 메모 수 (제목 옆 표시) */
+  linkCount?: number
 }
 
 const priorityLabel = { HIGH: '높음', MEDIUM: '보통', LOW: '낮음' } as const
 
-export default function AssignmentItem({ assignment: a, requesters, onStatus, onToggleCheck, onSave, onDelete, onTag, allTags }: Props) {
+export default function AssignmentItem({ assignment: a, requesters, onStatus, onToggleCheck, onSave, onDelete, onTag, allTags, links, linkCount = 0 }: Props) {
   const [editing, setEditing] = useState(false)
   const [open, setOpen] = useState(false)
   const done = a.status === 'DONE'
   const checkDone = a.checklist.filter((c) => c.done).length
-  const hasDetail = Boolean(a.instructions || a.result || a.checklist.length)
+  const hasDetail = Boolean(a.instructions || a.result || a.checklist.length || links)
 
   if (editing) {
     return (
@@ -52,7 +56,9 @@ export default function AssignmentItem({ assignment: a, requesters, onStatus, on
         <span className={`priority p-${a.priority.toLowerCase()}`} title={`우선순위 ${priorityLabel[a.priority]}`} />
         <span className="todo-title" onClick={() => hasDetail && setOpen((v) => !v)}>
           {a.title}
-          {(a.instructions || a.result) && <span className="memo-mark" title="지시 내용·결과 있음">📝</span>}
+          {(a.instructions || a.result || linkCount > 0) && (
+            <span className="memo-mark" title={linkCount ? `연결된 메모 ${linkCount}개` : '지시 내용·결과 있음'}>📝{linkCount > 0 ? linkCount : ''}</span>
+          )}
         </span>
         {a.checklist.length > 0 && (
           <span
@@ -107,6 +113,7 @@ export default function AssignmentItem({ assignment: a, requesters, onStatus, on
               <Markdown text={a.result} />
             </>
           )}
+          {links}
         </div>
       )}
     </li>

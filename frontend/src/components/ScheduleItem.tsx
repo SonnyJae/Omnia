@@ -17,6 +17,9 @@ interface Props {
   onDeleteOccurrence?: () => void
   /** 다른 날짜로 끌기 손잡이 */
   handle?: ReactNode
+  /** 상세 맨 아래: 연결된 메모 (LinkedNotes) */
+  links?: ReactNode
+  linkCount?: number
 }
 
 function timeLabel(s: Schedule, day: string) {
@@ -32,13 +35,13 @@ function timeLabel(s: Schedule, day: string) {
   return '종일'
 }
 
-export default function ScheduleItem({ schedule, day, onSave, onDelete, onDeleteOccurrence, handle }: Props) {
+export default function ScheduleItem({ schedule, day, onSave, onDelete, onDeleteOccurrence, handle, links, linkCount = 0 }: Props) {
   const [editing, setEditing] = useState(false)
   const [open, setOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const series = schedule.series
   const rule = normalizeRule(series?.recurrence)
-  const hasDetail = Boolean(schedule.location || schedule.memo)
+  const hasDetail = Boolean(schedule.location || schedule.memo || links)
 
   if (editing) {
     return (
@@ -64,7 +67,9 @@ export default function ScheduleItem({ schedule, day, onSave, onDelete, onDelete
         <span className="time-label">{timeLabel(schedule, day)}</span>
         <span className="todo-title" onClick={() => hasDetail && setOpen((v) => !v)}>
           {schedule.title}
-          {hasDetail && <span className="memo-mark" title="장소·메모 있음">📝</span>}
+          {(schedule.location || schedule.memo || linkCount > 0) && (
+            <span className="memo-mark" title={linkCount ? `연결된 메모 ${linkCount}개` : '장소·메모 있음'}>📝{linkCount > 0 ? linkCount : ''}</span>
+          )}
           {rule && series && (
             <span className="repeat-mark" title={describeRule(rule, datePart(series.startAt))}>🔁</span>
           )}
@@ -87,6 +92,7 @@ export default function ScheduleItem({ schedule, day, onSave, onDelete, onDelete
           {rule && series && <div>🔁 {describeRule(rule, datePart(series.startAt))}</div>}
           {schedule.location && <div>📍 {schedule.location}</div>}
           {schedule.memo && <Markdown text={schedule.memo} className="memo-text" />}
+          {links}
         </div>
       )}
     </li>

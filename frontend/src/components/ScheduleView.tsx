@@ -6,23 +6,44 @@ import type { Todo } from '../api/todo'
 import { useLiveQuery } from '../db/hooks'
 import {
   createSchedule, deleteSchedule, deleteScheduleOccurrence, listCalendar, moveAssignmentDue, moveSchedule, moveTodoDue,
-  setAssignmentStatus, toggleTodo, updateSchedule,
+  listNotes, setAssignmentStatus, toggleTodo, updateSchedule,
 } from '../db/store'
-import { WEEKDAYS, datePart, formatDayTitle, monthGrid, today } from '../lib/date'
+import { WEEKDAYS, addDays, datePart, formatDayTitle, monthGrid, sundayOf, today } from '../lib/date'
+import type { Go } from '../lib/nav'
 import { isOverdue } from '../lib/due'
 import { holidayName } from '../lib/holidays'
 import { DragHandle, DraggableChip, DroppableDay, type DragItem } from './CalendarDnd'
+import { CalendarAgenda, CalendarWeek } from './CalendarViews'
+import { LinkedNotes } from './NoteLinks'
 import ScheduleForm from './ScheduleForm'
 import ScheduleItem from './ScheduleItem'
 import StatusSelect from './StatusSelect'
 
 interface Props {
   run: (fn: () => Promise<void>) => Promise<void>
+  go: Go
   /** 처음 선택할 날짜 (검색·오늘 화면에서 이동해 왔을 때) */
   initialDate?: string
 }
 
 const MAX_CHIPS = 3
+
+type Mode = 'month' | 'week' | 'list'
+const MODES: { key: Mode; label: string }[] = [
+  { key: 'month', label: '월' },
+  { key: 'week', label: '주' },
+  { key: 'list', label: '목록' },
+]
+const MODE_KEY = 'omnia.calendarMode'
+const readMode = (): Mode => {
+  try {
+    const v = localStorage.getItem(MODE_KEY)
+    return v === 'week' || v === 'list' ? v : 'month'
+  } catch {
+    return 'month'
+  }
+}
+const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`
 
 /** 해당 날짜에 걸쳐 있는 일정인지 */
 const covers = (s: ScheduleOccurrence, day: string) => datePart(s.startAt) <= day && day <= datePart(s.endAt)
@@ -60,8 +81,14 @@ function chipsFor(day: string, schedules: ScheduleOccurrence[], assignments: Ass
   ]
 }
 
-export default function ScheduleView({ run, initialDate }: Props) {
+export default function ScheduleView({ run, go, initialDate }: Props) {
   const [selected, setSelected] = useState(() => initialDate ?? today())
+  const [mode, setModeState] = useState<Mode>(readMode)
+  const notes = useLiveQuery(listNotes) ?? []
+  const setMode = (m: Mode) => {
+    setModeState(m)
+    try { localStorage.setItem(MODE_KEY, m) } catch { /* 무시 */ }
+  }
   const [year, setYear] = useState(() => Number(selected.slice(0, 4)))
   const [month, setMonth] = useState(() => Number(selected.slice(5, 7)) - 1)
 
@@ -120,12 +147,41 @@ export default function ScheduleView({ run, initialDate }: Props) {
     <div className="schedule-layout">
       <section className="calendar">
         <div className="cal-header">
-          <button className="ghost small" onClick={() => moveMonth(-1)} aria-label="이전 달">‹</button>
-          <strong>{year}년 {month + 1}월</strong>
-          <button className="ghost small" onClick={() => moveMonth(1)} aria-label="다음 달">›</button>
+          {mode === 'month' && (
+            <>
+              <button className="ghost small" onClick={() => moveMonth(-1)} aria-label="이전 달">‹</button>
+              <strong>{year}년 {month + 1}월</strong>
+              <button className="ghost small" onClick={() => moveMonth(1)} aria-label="다음 달">›</button>
+            </>
+          )}
+          {mode === 'week' && (
+            <>
+              <button className="ghost small" onClick={() => selectDay(addDays(selected, -7))} aria-label="이전 주">‹</button>
+              <strong>{md(sundayOf(selected))} ~ {md(addDays(sundayOf(selected), 6))}</strong>
+              <button className="ghost small" onClick={() => selectDay(addDays(selected, 7))} aria-label="다음 주">›</button>
+            </>
+          )}
+          {mode === 'list' && (
+            <>
+              <button className="ghost small" onClick={() => selectDay(addDays(selected, -30))} aria-label="30일 전">‹</button>
+              <strong>{md(selected)}부터</strong>
+              <button className="ghost small" onClick={() => selectDay(addDays(selected, 30))} aria-label="30일 뒤">›</button>
+            </>
+          )}
           <span className="spacer" />
+          <div className="segmented small" role="radiogroup" aria-label="캘린더 보기">
+            {MODES.map((m) => (
+              <button key={m.key} role="radio" aria-checked={mode === m.key} className={mode === m.key ? 'active' : ''} onClick={() => setMode(m.key)}>
+                {m.label}
+              </button>
+            ))}
+          </div>
           <button className="ghost small" onClick={goToday}>오늘</button>
         </div>
+        {mode === 'week' && <CalendarWeek selected={selected} onSelect={selectDay} />}
+        {mode === 'list' && <CalendarAgenda selected={selected} onSelect={selectDay} />}
+        {mode === 'month' && (
+        <>
         <div className="cal-grid">
           {WEEKDAYS.map((w, i) => (
             <div key={w} className={`cal-weekday ${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}`}>{w}</div>
@@ -169,6 +225,8 @@ export default function ScheduleView({ run, initialDate }: Props) {
           ))}
           <span><i className="lg lg-todo" />할 일 마감</span>
         </div>
+        </>
+        )}
       </section>
 
       <section className="day-panel">
@@ -197,6 +255,8 @@ export default function ScheduleView({ run, initialDate }: Props) {
                 onDelete={() => run(() => deleteSchedule(s.id))}
                 onDeleteOccurrence={s.occurrence ? () => run(() => deleteScheduleOccurrence(s.id, s.occurrence!)) : undefined}
                 handle={<DragHandle item={scheduleDrag(s, selected)} />}
+                linkCount={notes.filter((n) => n.links?.includes(`schedules:${s.id}`)).length}
+                links={<LinkedNotes kind="schedules" id={s.id} title={s.title} notes={notes} go={go} run={run} />}
               />
             ))}
           </ul>

@@ -268,6 +268,20 @@ class SyncControllerTest {
     }
 
     @Test
+    void noteLinksAreValidated() throws Exception {
+        String note = UUID.randomUUID().toString();
+        String target = UUID.randomUUID().toString();
+        sync("""
+                {"notes":[{"id":"%s","title":"회의록","links":["assignments:%s","assignments:%s","todos:%s","bad"],
+                           "editedAt":"2026-12-02T03:00:00Z"}]}
+                """.formatted(note, target, target, target))
+                .andExpect(jsonPath("$.notes[0].links.length()").value(1))
+                .andExpect(jsonPath("$.notes[0].links[0]").value("assignments:" + target));
+        sync("{\"since\":null}")
+                .andExpect(jsonPath("$.notes[0].links[0]").value("assignments:" + target));
+    }
+
+    @Test
     void invalidRecurrenceIsRejected() throws Exception {
         String a = UUID.randomUUID().toString();
         String b = UUID.randomUUID().toString();

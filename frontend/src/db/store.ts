@@ -256,6 +256,12 @@ export async function updateAssignment(id: string, input: AssignmentInput) {
 export const moveAssignmentDue = (id: string, date: string) =>
   undoable('assignments', id, `기한을 ${date.slice(5).replace('-', '/')}로 옮겼어요`, { dueDate: date })
 
+/** 칸반에서 상태 옮기기 (항상 되돌리기 가능) */
+export async function moveAssignmentStatus(id: string, status: AssignmentStatus) {
+  const label: Record<AssignmentStatus, string> = { RECEIVED: '접수로', IN_PROGRESS: '진행중으로', ON_HOLD: '보류로', DONE: '완료로' }
+  await undoable('assignments', id, `${label[status]} 옮겼어요`, { status, ...(await withCompletion(id, status)) })
+}
+
 export async function setAssignmentStatus(id: string, status: AssignmentStatus) {
   if (status === 'DONE') {
     await undoable('assignments', id, '업무를 완료했어요', { status, ...(await withCompletion(id, status)) })
@@ -284,11 +290,47 @@ export async function listRequesters(): Promise<string[]> {
 
 /** 고정 → 최근 수정 순 */
 export async function listNotes(): Promise<Note[]> {
-  return (await alive('notes')).sort((a, b) =>
+  return (await alive('notes')).map((n) => ({ ...n, links: n.links ?? [] })).sort((a, b) =>
     Number(b.pinned) - Number(a.pinned) || b.editedAt.localeCompare(a.editedAt))
 }
 
 export const createNote = async (input: NoteInput): Promise<void> => { await create('notes', input) }
+
+/** 연결 키: 'assignments:<id>' / 'schedules:<id>' */
+export type LinkKind = 'assignments' | 'schedules'
+export const linkKey = (kind: LinkKind, id: string) => `${kind}:${id}`
+
+/** 업무·일정에서 '메모 쓰기': 연결된 새 메모를 만들고 id 를 돌려준다 */
+export async function createLinkedNote(kind: LinkKind, id: string, title: string): Promise<string> {
+  return create('notes', { title, content: null, pinned: false, tags: [], links: [linkKey(kind, id)] })
+}
+
+export interface LinkTarget {
+  key: string
+  kind: LinkKind
+  id: string
+  title: string
+  /** 보조 정보 (지시자 / 날짜) */
+  sub: string
+  /** 일정: 이동할 날짜 */
+  date?: string
+}
+
+/** 메모에 연결할 수 있는 업무·일정 (최근 것부터) */
+export async function listLinkTargets(): Promise<LinkTarget[]> {
+  const [assignments, schedules] = await Promise.all([listAssignments(), alive('schedules')])
+  return [
+    ...assignments
+      .sort((a, b) => b.editedAt.localeCompare(a.editedAt))
+      .map((a) => ({ key: linkKey('assignments', a.id), kind: 'assignments' as const, id: a.id, title: a.title, sub: a.requester })),
+    ...schedules
+      .sort((a, b) => b.startAt.localeCompare(a.startAt))
+      .map((s) => ({
+        key: linkKey('schedules', s.id), kind: 'schedules' as const, id: s.id, title: s.title,
+        sub: datePart(s.startAt).slice(5).replace('-', '/') + (s.recurrence ? ' 🔁' : ''), date: datePart(s.startAt),
+      })),
+  ]
+}
 export const updateNote = (id: string, input: NoteInput) => patch('notes', id, input)
 export const toggleNotePin = async (id: string) => {
   const cur = await getOne<Note>('notes', id)
@@ -616,7 +658,9 @@ const NORMALIZE: Record<Kind, (x: Rec) => Rec | null> = {
         tags: Array.isArray(x.tags) ? x.tags.filter(isStr) : [],
       }
     : null),
-  notes: (x) => (hasMeta(x) ? { ...x, tags: Array.isArray(x.tags) ? x.tags.filter(isStr) : [] } : null),
+  notes: (x) => (hasMeta(x)
+    ? { ...x, tags: Array.isArray(x.tags) ? x.tags.filter(isStr) : [], links: Array.isArray(x.links) ? x.links.filter(isStr) : [] }
+    : null),
 }
 
 /** 같은 항목은 더 나중에 수정된 쪽을 남긴다. 반영된 항목은 다음 동기화 때 서버로 올라간다. */

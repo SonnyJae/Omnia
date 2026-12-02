@@ -133,9 +133,9 @@ export default function App() {
       {tab === 'today' && <TodayView key={viewKey} run={run} go={go} />}
       {tab === 'review' && <ReviewView key={viewKey} run={run} go={go} />}
       {tab === 'todo' && <TodoView key={viewKey} run={run} />}
-      {tab === 'assignment' && <AssignmentView key={viewKey} run={run} focusId={nav.id} />}
-      {tab === 'schedule' && <ScheduleView key={viewKey} run={run} initialDate={nav.date} />}
-      {tab === 'note' && <NotesView key={viewKey} run={run} />}
+      {tab === 'assignment' && <AssignmentView key={viewKey} run={run} go={go} focusId={nav.id} />}
+      {tab === 'schedule' && <ScheduleView key={viewKey} run={run} go={go} initialDate={nav.date} />}
+      {tab === 'note' && <NotesView key={viewKey} run={run} go={go} focusId={nav.id} edit={nav.edit} />}
       {tab === 'search' && <SearchView go={go} query={searchQuery} onQuery={setSearchQuery} />}
       {tab === 'settings' && <SettingsView run={run} go={go} />}
       {tab === 'trash' && <TrashView key={viewKey} run={run} go={go} />}

@@ -1,12 +1,19 @@
 import { useMemo, useState } from 'react'
 import type { Note } from '../api/note'
 import { useLiveQuery } from '../db/hooks'
-import { createNote, deleteNote, listNotes, toggleNotePin, updateNote } from '../db/store'
+import { createNote, deleteNote, listLinkTargets, listNotes, toggleNotePin, updateNote } from '../db/store'
+import type { Go } from '../lib/nav'
+import { NoteLinkChips } from './NoteLinks'
 import Markdown from './Markdown'
 import NoteForm from './NoteForm'
 
 interface Props {
   run: (fn: () => Promise<void>) => Promise<void>
+  go: Go
+  /** 이동해 온 메모 */
+  focusId?: string
+  /** 이동해 온 메모를 바로 수정 상태로 (업무·일정에서 '메모 쓰기') */
+  edit?: boolean
 }
 
 function formatEdited(iso: string) {
@@ -20,11 +27,14 @@ function matches(n: Note, q: string) {
     || n.tags.some((t) => t.toLowerCase().includes(s))
 }
 
-export default function NotesView({ run }: Props) {
+export default function NotesView({ run, go, focusId, edit }: Props) {
   const notes = useLiveQuery(listNotes)
+  const targetList = useLiveQuery(listLinkTargets)
+  const targets = useMemo(() => targetList ?? [], [targetList])
+  const targetMap = useMemo(() => new Map(targets.map((t) => [t.key, t])), [targets])
   const [query, setQuery] = useState('')
   const [tag, setTag] = useState<string | null>(null)
-  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editingId, setEditingId] = useState<string | null>(edit && focusId ? focusId : null)
 
   const all = useMemo(() => notes ?? [], [notes])
 
@@ -46,6 +56,7 @@ export default function NotesView({ run }: Props) {
         <NoteForm
           initial={n}
           allTags={allTags}
+          targets={targets}
           onSubmit={async (input) => {
             await run(() => updateNote(n.id, input))
             setEditingId(null)
@@ -66,6 +77,7 @@ export default function NotesView({ run }: Props) {
             ))}
           </div>
         )}
+        <NoteLinkChips links={n.links} targets={targetMap} go={go} />
         <div className="note-foot">
           <span className="muted small-text">{formatEdited(n.editedAt)}</span>
           <span className="spacer" />
@@ -87,6 +99,7 @@ export default function NotesView({ run }: Props) {
         allTags={allTags}
         defaultTags={tag ? [tag] : []}
         submitLabel="추가"
+        targets={targets}
         onSubmit={(input) => run(() => createNote(input))}
       />
 

@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useRef, useState, useSyncExternalStore, type ChangeEvent, type FormEvent } from 'react'
 import { useSyncState, useTheme } from '../db/hooks'
 import { setTheme, type ThemePref } from '../lib/theme'
 import { syncLabel, syncNow, testServer, updateSyncConfig } from '../db/sync'
@@ -9,6 +9,7 @@ import type { Go } from '../lib/nav'
 import { useLiveQuery } from '../db/hooks'
 import { TRASH_DAYS, listTrash } from '../db/store'
 import AutoBackupCard from './AutoBackupCard'
+import { getArchiveDays, setArchiveDays, subscribeArchive } from '../lib/archive'
 import NotifySettingsCard from './NotifySettingsCard'
 
 // 안드로이드 파일 선택기는 .json 을 다른 형식으로 인식해 회색 처리하는 경우가 있어 앱에서는 거르지 않음
@@ -32,6 +33,7 @@ const THEME_OPTIONS: { value: ThemePref; label: string }[] = [
 
 export default function SettingsView({ run, go }: Props) {
   const trashCount = useLiveQuery(listTrash)?.length ?? 0
+  const archiveDays = useSyncExternalStore(subscribeArchive, getArchiveDays)
   const sync = useSyncState()
   const theme = useTheme()
   const fileInput = useRef<HTMLInputElement>(null)
@@ -176,6 +178,24 @@ export default function SettingsView({ run, go }: Props) {
       </section>
 
       {isDesktop && <AutoBackupCard run={run} />}
+
+      <section className="card">
+        <h2>보관함</h2>
+        <p className="muted">완료한 지 오래된 할 일·업무는 목록에서 숨겨 '🗄 보관함'으로 모아요. 검색·캘린더·주간 리뷰에는 그대로 나와요. 이 기기에만 적용돼요.</p>
+        <div className="form-row">
+          <span className="muted">완료 후</span>
+          <input
+            type="number"
+            className="interval-input"
+            min={0}
+            max={365}
+            value={archiveDays}
+            onChange={(e) => setArchiveDays(Number(e.target.value))}
+            aria-label="보관까지 일수"
+          />
+          <span className="muted">일 지나면 보관 (0 = 보관 안 함)</span>
+        </div>
+      </section>
 
       <section className="card">
         <h2>휴지통</h2>

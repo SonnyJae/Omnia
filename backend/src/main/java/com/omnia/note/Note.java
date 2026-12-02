@@ -17,6 +17,10 @@ import java.util.UUID;
 public class Note extends BaseEntity {
 
     public static final int TAG_MAX = 30;
+    public static final int LINKS_MAX = 20;
+    /** 연결 대상: 'assignments:<uuid>' 또는 'schedules:<uuid>' */
+    private static final java.util.regex.Pattern LINK =
+            java.util.regex.Pattern.compile("^(assignments|schedules):[0-9a-fA-F-]{36}$");
 
     @Column(length = 200)
     private String title;
@@ -47,6 +51,11 @@ public class Note extends BaseEntity {
     }
 
     /** 앞뒤 공백·'#' 제거, 줄바꿈 제거, 빈 값·중복 제거, 길이 제한 */
+    /** 연결된 업무·일정 */
+    @Convert(converter = TagsConverter.class)
+    @Column(columnDefinition = "TEXT")
+    private List<String> links = List.of();
+
     public static List<String> normalize(Collection<String> tags) {
         if (tags == null) {
             return List.of();
@@ -66,4 +75,15 @@ public class Note extends BaseEntity {
     public String getContent() { return content; }
     public boolean isPinned() { return pinned; }
     public List<String> getTags() { return tags; }
+    public List<String> getLinks() { return links; }
+
+    /** 형식이 맞는 것만, 중복 없이, 최대 LINKS_MAX 개 */
+    public void setLinks(Collection<String> links) {
+        this.links = links == null ? List.of() : links.stream()
+                .filter(l -> l != null && LINK.matcher(l.strip()).matches())
+                .map(l -> l.strip().toLowerCase())
+                .distinct()
+                .limit(LINKS_MAX)
+                .toList();
+    }
 }

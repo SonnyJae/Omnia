@@ -1,5 +1,5 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
-import { subscribe } from './store'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { listCalendar, subscribe } from './store'
 import { themeStore, type ThemePref } from '../lib/theme'
 import { syncStore } from './sync'
 
@@ -7,6 +7,11 @@ import { syncStore } from './sync'
  * 로컬 DB 조회 결과를 상태로 유지하고, 데이터가 바뀌면(기기 수정·동기화) 자동으로 다시 조회한다.
  * query 는 useCallback 으로 고정해서 넘길 것.
  */
+/** from~to 캘린더 데이터 (일정은 반복 회차로 펼쳐짐) */
+export function useCalendar(from: string, to: string) {
+  return useLiveQuery(useCallback(() => listCalendar(from, to), [from, to]))
+}
+
 export function useLiveQuery<T>(query: () => Promise<T>): T | undefined {
   const [data, setData] = useState<T>()
   useEffect(() => {

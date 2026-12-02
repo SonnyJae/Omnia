@@ -5,10 +5,12 @@ export interface Note {
   content: string | null
   pinned: boolean
   tags: string[]
+  /** 연결된 업무·일정: 'assignments:<id>' / 'schedules:<id>' (기능 이전 메모는 undefined) */
+  links?: string[]
   deleted: boolean
   createdAt: string
   editedAt: string
   updatedAt: string | null
 }
 
-export type NoteInput = Pick<Note, 'title' | 'content' | 'pinned' | 'tags'>
+export type NoteInput = Pick<Note, 'title' | 'content' | 'pinned' | 'tags' | 'links'>

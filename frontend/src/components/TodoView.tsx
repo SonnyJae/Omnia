@@ -3,12 +3,13 @@ import {
 } from '@dnd-kit/core'
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { useState, type ComponentProps } from 'react'
+import { useState, useSyncExternalStore, type ComponentProps } from 'react'
 import { useLiveQuery } from '../db/hooks'
 import { createTodo, deleteTodo, listTodos, reorderTodos, toggleTodo, updateTodo } from '../db/store'
 import TodoForm from './TodoForm'
 import TodoItem from './TodoItem'
 import { countTags } from '../lib/tags'
+import { getArchiveDays, isArchived, subscribeArchive } from '../lib/archive'
 import { TagFilter } from './TagInput'
 
 interface Props {
@@ -43,13 +44,19 @@ export default function TodoView({ run }: Props) {
   const [tag, setTag] = useState<string | null>(null)
   const tagCounts = countTags(todos ?? [])
   const allTags = tagCounts.map(([t]) => t)
-  const visible = (todos ?? []).filter((t) => !tag || t.tags?.includes(tag))
+  const archiveDays = useSyncExternalStore(subscribeArchive, getArchiveDays)
+  const [showArchive, setShowArchive] = useState(false)
+  const archivedCount = (todos ?? []).filter((t) => isArchived(t, t.done)).length
+  // 보관함을 보는 중이면 보관된 것만, 아니면 보관된 것(완료 후 N일 지남)은 숨김
+  const visible = (todos ?? [])
+    .filter((t) => !tag || t.tags?.includes(tag))
+    .filter((t) => (showArchive ? isArchived(t, t.done) : !isArchived(t, t.done)))
 
   const remaining = todos?.filter((t) => !t.done).length ?? 0
   const openTodos = visible.filter((t) => !t.done)
   const doneTodos = visible.filter((t) => t.done)
   // 태그로 걸러 보는 중에는 일부만 보여서 순서를 매기면 전체 순서가 꼬인다 → 끌기 끔
-  const sortable = !tag
+  const sortable = !tag && !showArchive
   const order = pending && pending.base === todos ? pending.ids : openTodos.map((t) => t.id)
   const byId = new Map(openTodos.map((t) => [t.id, t]))
   const ordered = order.map((id) => byId.get(id)).filter((t) => t !== undefined)
@@ -75,11 +82,19 @@ export default function TodoView({ run }: Props) {
 
       <TodoForm key={tag ?? ''} allTags={allTags} defaultTags={tag ? [tag] : []} onSubmit={(input) => run(() => createTodo(input))} />
       <TagFilter counts={tagCounts} value={tag} onChange={setTag} />
+      {(archivedCount > 0 || showArchive) && (
+        <div className="chips archive-toggle">
+          <button className={`chip ${showArchive ? 'active' : ''}`} onClick={() => setShowArchive((v) => !v)}>
+            🗄 보관함 {archivedCount}
+          </button>
+          {showArchive && <span className="muted small-text">완료한 지 {archiveDays}일이 지난 할 일이에요.</span>}
+        </div>
+      )}
 
       {todos === undefined ? (
         <p className="muted">불러오는 중…</p>
       ) : visible.length === 0 ? (
-        <p className="muted empty">{todos.length === 0 ? '할 일이 없어요. 위에서 추가해보세요.' : `#${tag} 할 일이 없어요.`}</p>
+        <p className="muted empty">{todos.length === 0 ? '할 일이 없어요. 위에서 추가해보세요.' : showArchive ? '보관된 할 일이 없어요.' : `#${tag} 할 일이 없어요.`}</p>
       ) : (
         <ul className="todo-list">
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
