@@ -2,12 +2,14 @@
 # - main 에 push: GitHub Releases 의 'desktop-latest' 를 최신 빌드로 교체 (고정 링크로 바로 다운로드)
 #     https://github.com/SonnyJae/Omnia/releases/latest/download/Omnia-Setup.exe
 #     https://github.com/SonnyJae/Omnia/releases/latest/download/Omnia-Portable.exe
+# - feat/* 브랜치에 push: 'desktop-preview' (시험판, main 에 합치기 전 테스트용)
+#     https://github.com/SonnyJae/Omnia/releases/download/desktop-preview/Omnia-Setup.exe
 # - PR / 수동 실행: Actions 실행 화면 아래 Artifacts 의 'omnia-desktop' (zip)
 name: Build Desktop App
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feat/**']
     paths:
       - 'frontend/**'
       - 'desktop/**'
@@ -71,3 +73,15 @@ jobs:
             --title "Omnia 데스크톱 (최신)" \
             --notes "main ${GITHUB_SHA::7} 자동 빌드 (#${{ github.run_number }}). Omnia-Setup.exe = 설치형, Omnia-Portable.exe = 설치 없이 실행. 처음 실행 시 'Windows의 PC 보호' 경고 → 추가 정보 → 실행." \
             --latest
+      - name: Releases 'desktop-preview' 교체 (브랜치 시험판)
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feat/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete desktop-preview --cleanup-tag -y || true
+          gh release create desktop-preview out/Omnia-Setup.exe out/Omnia-Portable.exe \
+            --target "$GITHUB_SHA" \
+            --title "Omnia 데스크톱 시험판 (${GITHUB_REF_NAME})" \
+            --notes "${GITHUB_REF_NAME} ${GITHUB_SHA::7} 자동 빌드 (#${{ github.run_number }}). main 에 합치기 전 테스트용." \
+            --prerelease
