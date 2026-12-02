@@ -18,7 +18,7 @@ export function LinkedNotes({ kind, id, title, notes, go, run }: {
   const linked = notes.filter((n) => n.links?.includes(key))
   return (
     <div className="linked-notes">
-      <div className="memo-heading">📝 연결된 메모{linked.length ? ` (${linked.length})` : ''}</div>
+      {linked.length > 0 && <div className="memo-heading">📝 연결된 메모 ({linked.length})</div>}
       {linked.map((n) => (
         <button key={n.id} type="button" className="link-chip" onClick={() => go({ tab: 'note', id: n.id })}>
           {noteLabel(n)}
@@ -32,7 +32,7 @@ export function LinkedNotes({ kind, id, title, notes, go, run }: {
           go({ tab: 'note', id: noteId, edit: true })
         })}
       >
-        + 메모 쓰기
+        {linked.length ? '+ 메모 추가' : '📝 + 메모 쓰기'}
       </button>
     </div>
   )

@@ -4,6 +4,7 @@ import type { Priority } from '../api/todo'
 import { today } from '../lib/date'
 import ChecklistEditor from './ChecklistEditor'
 import DateInput from './DateInput'
+import MemoEditor from './MemoEditor'
 import TagInput from './TagInput'
 
 interface Props {
@@ -113,19 +114,9 @@ export default function AssignmentForm({ initial, requesters, submitLabel = '추
       </div>
       {showMore && (
         <>
-          <textarea
-            placeholder="지시 내용 (어떻게) — 마크다운 가능"
-            rows={4}
-            value={form.instructions ?? ''}
-            onChange={(e) => set({ instructions: e.target.value })}
-          />
+          <MemoEditor placeholder="지시 내용 (어떻게 하라고 했는지)" value={form.instructions ?? ''} onChange={(instructions) => set({ instructions })} />
           <ChecklistEditor items={form.checklist} onChange={(checklist) => set({ checklist })} />
-          <textarea
-            placeholder="처리 결과 (어떻게 처리했는지)"
-            rows={3}
-            value={form.result ?? ''}
-            onChange={(e) => set({ result: e.target.value })}
-          />
+          <MemoEditor placeholder="처리 결과 (어떻게 처리했는지)" rows={3} value={form.result ?? ''} onChange={(result) => set({ result })} />
         </>
       )}
     </form>

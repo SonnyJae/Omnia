@@ -142,6 +142,16 @@ button.danger { color: var(--danger); }
     color: var(--muted); font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
 }
+/* 메모 입력 (서식 버튼 + 미리보기) */
+.memo-editor { display: flex; flex-direction: column; gap: 4px; }
+.memo-toolbar { display: flex; flex-wrap: wrap; gap: 4px; }
+.memo-toolbar button { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 2px 8px; font-size: 0.8rem; color: var(--muted); cursor: pointer; }
+.memo-toolbar button:hover { color: var(--text); border-color: var(--accent); }
+.memo-editor textarea { width: 100%; box-sizing: border-box; }
+.memo-preview { border: 1px dashed var(--border); border-radius: 8px; padding: 6px 10px; background: color-mix(in srgb, var(--accent) 4%, transparent); }
+.memo-preview-label { display: block; font-size: 0.72rem; color: var(--muted); margin-bottom: 2px; }
+.ghost.small.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+
 /* 보기 전환 (작은 세그먼트) */
 .segmented.small button { padding: 4px 10px; font-size: 0.85rem; }
 .archive-toggle { margin-top: 8px; align-items: center; }

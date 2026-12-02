@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import type { Priority, TodoInput } from '../api/todo'
 import { today } from '../lib/date'
 import DateInput from './DateInput'
+import MemoEditor from './MemoEditor'
 import RecurrenceEditor from './RecurrenceEditor'
 import TagInput from './TagInput'
 
@@ -16,7 +17,8 @@ interface Props {
   defaultTags?: string[]
 }
 
-const emptyTodo = (tags: string[] = []): TodoInput => ({ title: '', dueDate: null, priority: 'MEDIUM', memo: null, recurrence: null, tags })
+/** 새 할 일: 마감일은 오늘로 미리 채움 (✕ 로 비우면 마감일 없음) */
+const emptyTodo = (tags: string[] = []): TodoInput => ({ title: '', dueDate: today(), priority: 'MEDIUM', memo: null, recurrence: null, tags })
 
 export default function TodoForm({ initial, submitLabel = '추가', onSubmit, onCancel, allTags = [], defaultTags = [] }: Props) {
   const [form, setForm] = useState<TodoInput>(() => initial ?? emptyTodo(defaultTags))
@@ -47,7 +49,7 @@ export default function TodoForm({ initial, submitLabel = '추가', onSubmit, on
       />
       <div className="form-row">
         <DateInput
-          placeholder="마감일 (선택)"
+          placeholder="마감일 없음"
           value={form.dueDate}
           // 마감일을 지우면 반복도 해제 (반복은 마감일 기준)
           onChange={(dueDate) => setForm({ ...form, dueDate, recurrence: dueDate ? form.recurrence : null })}
@@ -89,11 +91,10 @@ export default function TodoForm({ initial, submitLabel = '추가', onSubmit, on
       )}
       {showTags && <TagInput tags={form.tags ?? []} allTags={allTags} onChange={(tags) => setForm({ ...form, tags })} />}
       {showMemo && (
-        <textarea
-          placeholder="메모 (마크다운 가능)"
-          rows={4}
+        <MemoEditor
+          placeholder="메모 (선택)"
           value={form.memo ?? ''}
-          onChange={(e) => setForm({ ...form, memo: e.target.value })}
+          onChange={(memo) => setForm({ ...form, memo })}
         />
       )}
     </form>

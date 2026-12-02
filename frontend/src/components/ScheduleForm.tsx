@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import type { Schedule, ScheduleInput } from '../api/schedule'
 import { datePart, timePart } from '../lib/date'
 import { normalizeRule, type Recurrence } from '../lib/recurrence'
+import MemoEditor from './MemoEditor'
 import RecurrenceEditor from './RecurrenceEditor'
 
 interface Props {
@@ -137,12 +138,7 @@ export default function ScheduleForm({ initial, defaultDate, submitLabel = '추�
       {showMore && (
         <>
           <input placeholder="장소" value={form.location} onChange={(e) => set({ location: e.target.value })} />
-          <textarea
-            placeholder="메모 (마크다운 가능)"
-            rows={4}
-            value={form.memo}
-            onChange={(e) => set({ memo: e.target.value })}
-          />
+          <MemoEditor placeholder="메모 (선택)" value={form.memo} onChange={(memo) => set({ memo })} />
         </>
       )}
       {error && <p className="error">{error}</p>}
