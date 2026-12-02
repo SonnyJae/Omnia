@@ -1,0 +1,73 @@
+# Windows 데스크톱 앱 설치 파일(설치형 + 포터블)을 빌드한다.
+# - main 에 push: GitHub Releases 의 'desktop-latest' 를 최신 빌드로 교체 (고정 링크로 바로 다운로드)
+#     https://github.com/SonnyJae/Omnia/releases/latest/download/Omnia-Setup.exe
+#     https://github.com/SonnyJae/Omnia/releases/latest/download/Omnia-Portable.exe
+# - PR / 수동 실행: Actions 실행 화면 아래 Artifacts 의 'omnia-desktop' (zip)
+name: Build Desktop App
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - 'desktop/**'
+      - '.github/workflows/desktop.yml'
+  pull_request:
+    paths:
+      - 'frontend/**'
+      - 'desktop/**'
+      - '.github/workflows/desktop.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write   # Releases 업로드
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            desktop/package-lock.json
+      - name: 의존성 설치
+        shell: bash
+        run: |
+          (cd frontend && npm ci)
+          (cd desktop && npm ci)
+      # 프론트 빌드 → desktop/app 복사 → electron-builder (설치형 + 포터블)
+      - name: 설치 파일 빌드
+        working-directory: desktop
+        run: npm run dist -- --publish never
+      - name: 파일 이름 정리
+        shell: bash
+        run: |
+          mkdir -p out
+          cp desktop/release/Omnia-Setup-*.exe out/Omnia-Setup.exe
+          cp desktop/release/Omnia-Portable-*.exe out/Omnia-Portable.exe
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: omnia-desktop
+          path: out/*.exe
+          retention-days: 30
+      - name: Releases 'desktop-latest' 교체
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete desktop-latest --cleanup-tag -y || true
+          gh release create desktop-latest out/Omnia-Setup.exe out/Omnia-Portable.exe \
+            --target "$GITHUB_SHA" \
+            --title "Omnia 데스크톱 (최신)" \
+            --notes "main ${GITHUB_SHA::7} 자동 빌드 (#${{ github.run_number }}). Omnia-Setup.exe = 설치형, Omnia-Portable.exe = 설치 없이 실행. 처음 실행 시 'Windows의 PC 보호' 경고 → 추가 정보 → 실행." \
+            --latest

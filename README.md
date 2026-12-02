@@ -51,8 +51,10 @@ IntelliJ에서는 `backend/build.gradle`을 열어 Gradle 프로젝트로 import
 
 ### 설치형 데스크톱 앱 (Windows, 오프라인·폐쇄망)
 
+**다운로드:** [Omnia-Setup.exe](https://github.com/SonnyJae/Omnia/releases/latest/download/Omnia-Setup.exe) (설치형) · [Omnia-Portable.exe](https://github.com/SonnyJae/Omnia/releases/latest/download/Omnia-Portable.exe) (설치 없이 실행) — main 에 변경이 올라가면 GitHub Actions 가 자동 빌드
+
 ```bash
-cd desktop && npm install && npm run dist   # desktop/release/Omnia-Setup-*.exe, Omnia-Portable-*.exe
+cd desktop && npm install && npm run dist   # 직접 빌드: desktop/release/Omnia-Setup-*.exe, Omnia-Portable-*.exe
 ```
 
 서버 없이 로컬 전용으로 쓰거나, 설정에서 동기화 서버 주소를 넣어 다른 기기와 맞춘다. 폐쇄망 반입 시 백업 JSON으로 시작.

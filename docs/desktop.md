@@ -7,7 +7,19 @@
 | 인터넷(또는 Tailscale) 되는 PC | 설정에서 **동기화 서버 주소**를 넣으면 다른 기기들과 자동으로 같은 데이터 |
 | 폐쇄망 PC | 서버 없이 **로컬 전용**으로 사용. 반입할 때 백업 파일(JSON)을 가져가서 그 상태로 시작 |
 
-## 1. 설치 파일 만들기 (개발 PC에서)
+## 1. 설치 파일 받기
+
+main 에 프론트·데스크톱 변경이 올라가면 GitHub Actions(*Build Desktop App*)가 자동으로 빌드해서 Releases 에 올린다. 항상 최신 빌드를 가리키는 고정 링크:
+
+| 파일 | 링크 |
+|---|---|
+| 설치형 | https://github.com/SonnyJae/Omnia/releases/latest/download/Omnia-Setup.exe |
+| 포터블 | https://github.com/SonnyJae/Omnia/releases/latest/download/Omnia-Portable.exe |
+
+- 저장소 → **Releases → Omnia 데스크톱 (최신)** 에서도 받을 수 있다. 수동 빌드는 Actions → *Build Desktop App* → *Run workflow*.
+- PR 빌드는 Releases 를 건드리지 않고 그 실행의 **Artifacts → omnia-desktop** 에만 올린다.
+
+### 직접 만들기 (개발 PC에서)
 
 ```bash
 cd desktop
