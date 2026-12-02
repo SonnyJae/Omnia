@@ -186,6 +186,16 @@ export const updateSchedule = (id: string, input: ScheduleInput) => patch('sched
 export const deleteSchedule = (id: string) => remove('schedules', id)
 
 /** 반복 일정에서 한 회차만 삭제 (건너뛸 날짜로 추가) */
+/**
+ * 상세 창용: 일정 하나 (반복 일정이면 occurrence 날짜의 회차로). 지워졌거나 그 회차가 빠졌으면 null
+ */
+export async function getScheduleOccurrence(id: string, occurrence?: string): Promise<ScheduleOccurrence | null> {
+  const s = await getOne<Schedule>('schedules', id)
+  if (!s || s.deleted) return null
+  if (!occurrence || !normalizeRule(s.recurrence)) return s
+  return expandSchedule(s, occurrence, occurrence).find((o) => o.occurrence === occurrence) ?? null
+}
+
 export async function deleteScheduleOccurrence(id: string, date: string) {
   const cur = await getOne<Schedule>('schedules', id)
   const rule = normalizeRule(cur?.recurrence)

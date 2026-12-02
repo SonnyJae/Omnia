@@ -1,12 +1,15 @@
 // 할 일 · 업무 상세 창 (보기 ↔ 수정). 메모 상세와 같은 방식: 목록에서 누르면 보기, [수정] 으로 수정.
-import type { ReactNode } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 import { STATUS_LABEL, type Assignment } from '../api/assignment'
 import type { Todo } from '../api/todo'
 import type { Note } from '../api/note'
+import type { ScheduleOccurrence } from '../api/schedule'
+import { useLiveQuery } from '../db/hooks'
 import {
-  deleteAssignment, deleteTodo, setAssignmentStatus, toggleChecklistItem, toggleMemoTask, toggleTodo,
-  updateAssignment, updateTodo,
+  deleteAssignment, deleteSchedule, deleteScheduleOccurrence, deleteTodo, getScheduleOccurrence, setAssignmentStatus,
+  toggleChecklistItem, toggleMemoTask, toggleTodo, updateAssignment, updateSchedule, updateTodo,
 } from '../db/store'
+import { datePart, formatDayTitle, timePart } from '../lib/date'
 import { dueLabel, isOverdue } from '../lib/due'
 import type { Go } from '../lib/nav'
 import { describeRule, normalizeRule } from '../lib/recurrence'
@@ -14,6 +17,7 @@ import AssignmentForm from './AssignmentForm'
 import Markdown from './Markdown'
 import Modal from './Modal'
 import { LinkedNotes } from './NoteLinks'
+import ScheduleForm from './ScheduleForm'
 import StatusSelect from './StatusSelect'
 import TodoForm from './TodoForm'
 
@@ -202,6 +206,92 @@ export function AssignmentDetail({ assignment: a, mode, setMode, onClose, run, g
 
           <div className="form-row note-detail-foot">
             <button className="ghost small danger" onClick={() => { onClose(); void run(() => deleteAssignment(a.id)) }}>삭제</button>
+            <span className="spacer" />
+            <button className="ghost" onClick={onClose}>닫기</button>
+            <button className="primary" onClick={() => setMode('edit')}>수정</button>
+          </div>
+        </Shell>
+      )}
+    </Modal>
+  )
+}
+
+// ─── 일정 ──────────────────────────────────────────────────
+
+/** '12월 2일 (수) 10:00 ~ 11:00' / 하루 종일·여러 날 */
+function scheduleWhen(s: ScheduleOccurrence) {
+  const sd = datePart(s.startAt)
+  const edd = datePart(s.endAt)
+  if (s.allDay) return sd === edd ? `${formatDayTitle(sd)} · 하루 종일` : `${formatDayTitle(sd)} ~ ${formatDayTitle(edd)} · 하루 종일`
+  if (sd === edd) return `${formatDayTitle(sd)} ${timePart(s.startAt)} ~ ${timePart(s.endAt)}`
+  return `${formatDayTitle(sd)} ${timePart(s.startAt)} ~ ${formatDayTitle(edd)} ${timePart(s.endAt)}`
+}
+
+/**
+ * 일정 상세. 반복 일정이면 누른 그 회차를 보여 주고, 수정은 반복 전체(원본)를 고친다.
+ * 데이터가 바뀌면(수정·동기화) 다시 읽는다.
+ */
+export function ScheduleDetail({ id, occurrence, day, mode, setMode, onClose, run, go, notes }: {
+  id: string
+  occurrence?: string
+  /** 수정 폼 기본 날짜 */
+  day: string
+  mode: DetailMode
+  setMode: (m: DetailMode) => void
+  onClose: () => void
+  run: Run
+  go: Go
+  notes: Note[]
+}) {
+  const s = useLiveQuery(useCallback(() => getScheduleOccurrence(id, occurrence), [id, occurrence]))
+  const [confirming, setConfirming] = useState(false)
+  if (s === undefined) return null // 읽는 중
+  if (s === null) return null // 지워졌거나 회차가 빠짐 → 창을 그리지 않음
+  const series = s.series
+  const rule = normalizeRule((series ?? s).recurrence)
+  const startDay = datePart((series ?? s).startAt)
+
+  return (
+    <Modal label={s.title} onClose={mode === 'edit' ? () => setMode('view') : onClose}>
+      {mode === 'edit' ? (
+        <Shell title={rule ? '반복 일정 수정' : '일정 수정'} onClose={() => setMode('view')}>
+          <ScheduleForm
+            initial={series ?? s}
+            defaultDate={day}
+            submitLabel="저장"
+            onSubmit={async (input) => {
+              await run(() => updateSchedule(id, input))
+              setMode('view')
+            }}
+            onCancel={() => setMode('view')}
+          />
+        </Shell>
+      ) : (
+        <Shell title={s.title} onClose={onClose}>
+          <div className="detail-rows">
+            <Row label="언제">{scheduleWhen(s)}</Row>
+            {rule && <Row label="반복">🔁 {describeRule(rule, startDay)}</Row>}
+            {s.location && <Row label="장소">📍 {s.location}</Row>}
+          </div>
+          {s.memo
+            ? <Markdown text={s.memo} className="note-detail-body detail-memo" onToggleTask={(i) => void toggleMemoTask('schedules', id, 'memo', i)} />
+            : <p className="muted small-text">메모 없음</p>}
+          <LinkedNotes kind="schedules" id={id} title={s.title} notes={notes} go={go} run={run} />
+          <div className="form-row note-detail-foot">
+            {confirming ? (
+              <>
+                <button className="ghost small danger" onClick={() => { onClose(); void run(() => deleteScheduleOccurrence(id, s.occurrence!)) }}>이 날만 삭제</button>
+                <button className="ghost small danger" onClick={() => { onClose(); void run(() => deleteSchedule(id)) }}>반복 전체 삭제</button>
+                <button className="ghost small" onClick={() => setConfirming(false)}>취소</button>
+              </>
+            ) : (
+              <button
+                className="ghost small danger"
+                onClick={() => (rule && s.occurrence ? setConfirming(true) : (onClose(), void run(() => deleteSchedule(id))))}
+              >
+                삭제
+              </button>
+            )}
             <span className="spacer" />
             <button className="ghost" onClick={onClose}>닫기</button>
             <button className="primary" onClick={() => setMode('edit')}>수정</button>

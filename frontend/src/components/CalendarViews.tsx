@@ -8,6 +8,8 @@ import { holidayName } from '../lib/holidays'
 interface ViewProps {
   selected: string
   onSelect: (day: string) => void
+  /** 일정을 눌렀을 때: 상세 보기 */
+  onOpen?: (s: ScheduleOccurrence) => void
 }
 
 const HOUR_PX = 40
@@ -45,7 +47,7 @@ function layout(events: ScheduleOccurrence[]) {
 }
 
 /** 주간 보기: 위에는 하루 종일·여러 날 일정과 기한, 아래는 시간대 격자 */
-export function CalendarWeek({ selected, onSelect }: ViewProps) {
+export function CalendarWeek({ selected, onSelect, onOpen }: ViewProps) {
   const start = sundayOf(selected)
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i))
   const data = useCalendar(start, addDays(start, 6))
@@ -123,6 +125,10 @@ export function CalendarWeek({ selected, onSelect }: ViewProps) {
                     <div
                       key={keyOf(s)}
                       className="week-event"
+                      role="button"
+                      tabIndex={0}
+                      onClick={(e) => { e.stopPropagation(); onSelect(d); onOpen?.(s) }}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onOpen?.(s) } }}
                       style={{ top, height, left: `${(p.col / p.cols) * 100}%`, width: `${100 / p.cols}%` }}
                       title={`${timePart(s.startAt)}~${timePart(s.endAt)} ${s.title}${s.location ? ` · ${s.location}` : ''}`}
                     >
@@ -143,7 +149,7 @@ export function CalendarWeek({ selected, onSelect }: ViewProps) {
 const AGENDA_DAYS = 60
 
 /** 목록 보기: 선택한 날부터 앞으로의 일정·기한을 날짜별로 (빈 날은 건너뜀) */
-export function CalendarAgenda({ selected, onSelect }: ViewProps) {
+export function CalendarAgenda({ selected, onSelect, onOpen }: ViewProps) {
   const [span, setSpan] = useState(AGENDA_DAYS)
   const to = addDays(selected, span - 1)
   const data = useCalendar(selected, to)
@@ -181,7 +187,7 @@ export function CalendarAgenda({ selected, onSelect }: ViewProps) {
           </h3>
           <ul className="todo-list compact">
             {g.schedules.map((s) => (
-              <li key={keyOf(s)} className="todo-item" onClick={() => onSelect(g.day)}>
+              <li key={keyOf(s)} className="todo-item" onClick={() => { onSelect(g.day); onOpen?.(s) }}>
                 <div className="todo-main">
                   <span className="time-label">{timeOf(s, g.day)}</span>
                   <span className="todo-title">{s.series ? '🔁 ' : ''}{s.title}</span>

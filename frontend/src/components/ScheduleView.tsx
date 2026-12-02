@@ -6,7 +6,7 @@ import type { Todo } from '../api/todo'
 import { useLiveQuery } from '../db/hooks'
 import {
   createSchedule, deleteSchedule, deleteScheduleOccurrence, listCalendar, moveAssignmentDue, moveSchedule, moveTodoDue,
-  listNotes, setAssignmentStatus, toggleTodo, updateSchedule,
+  listNotes, setAssignmentStatus, toggleTodo,
 } from '../db/store'
 import { WEEKDAYS, addDays, datePart, formatDayTitle, monthGrid, sundayOf, today } from '../lib/date'
 import type { Go } from '../lib/nav'
@@ -14,7 +14,7 @@ import { isOverdue } from '../lib/due'
 import { holidayName } from '../lib/holidays'
 import { DragHandle, DraggableChip, DroppableDay, type DragItem } from './CalendarDnd'
 import { CalendarAgenda, CalendarWeek } from './CalendarViews'
-import { LinkedNotes } from './NoteLinks'
+import { ScheduleDetail, type DetailMode } from './ItemDetail'
 import ScheduleForm from './ScheduleForm'
 import ScheduleItem from './ScheduleItem'
 import StatusSelect from './StatusSelect'
@@ -24,6 +24,8 @@ interface Props {
   go: Go
   /** 처음 선택할 날짜 (검색·오늘 화면에서 이동해 왔을 때) */
   initialDate?: string
+  /** 이동해 온 일정: 상세 창을 바로 연다 (반복 일정은 initialDate 의 회차) */
+  focusId?: string
 }
 
 const MAX_CHIPS = 3
@@ -81,10 +83,15 @@ function chipsFor(day: string, schedules: ScheduleOccurrence[], assignments: Ass
   ]
 }
 
-export default function ScheduleView({ run, go, initialDate }: Props) {
+export default function ScheduleView({ run, go, initialDate, focusId }: Props) {
   const [selected, setSelected] = useState(() => initialDate ?? today())
   const [mode, setModeState] = useState<Mode>(readMode)
   const notes = useLiveQuery(listNotes) ?? []
+  /** 상세 창: 일정 id + (반복이면) 회차 날짜 */
+  const [viewer, setViewer] = useState<{ id: string; occurrence?: string; mode: DetailMode } | null>(
+    focusId ? { id: focusId, occurrence: initialDate, mode: 'view' } : null,
+  )
+  const openSchedule = (s: ScheduleOccurrence, mode: DetailMode = 'view') => setViewer({ id: s.id, occurrence: s.occurrence, mode })
   const setMode = (m: Mode) => {
     setModeState(m)
     try { localStorage.setItem(MODE_KEY, m) } catch { /* 무시 */ }
@@ -178,8 +185,8 @@ export default function ScheduleView({ run, go, initialDate }: Props) {
           </div>
           <button className="ghost small" onClick={goToday}>오늘</button>
         </div>
-        {mode === 'week' && <CalendarWeek selected={selected} onSelect={selectDay} />}
-        {mode === 'list' && <CalendarAgenda selected={selected} onSelect={selectDay} />}
+        {mode === 'week' && <CalendarWeek selected={selected} onSelect={selectDay} onOpen={openSchedule} />}
+        {mode === 'list' && <CalendarAgenda selected={selected} onSelect={selectDay} onOpen={openSchedule} />}
         {mode === 'month' && (
         <>
         <div className="cal-grid">
@@ -251,12 +258,12 @@ export default function ScheduleView({ run, go, initialDate }: Props) {
                 key={occKey(s)}
                 schedule={s}
                 day={selected}
-                onSave={(input) => run(() => updateSchedule(s.id, input))}
+                onOpen={() => openSchedule(s)}
+                onEdit={() => openSchedule(s, 'edit')}
                 onDelete={() => run(() => deleteSchedule(s.id))}
                 onDeleteOccurrence={s.occurrence ? () => run(() => deleteScheduleOccurrence(s.id, s.occurrence!)) : undefined}
                 handle={<DragHandle item={scheduleDrag(s, selected)} />}
                 linkCount={notes.filter((n) => n.links?.includes(`schedules:${s.id}`)).length}
-                links={<LinkedNotes kind="schedules" id={s.id} title={s.title} notes={notes} go={go} run={run} />}
               />
             ))}
           </ul>
@@ -300,6 +307,20 @@ export default function ScheduleView({ run, go, initialDate }: Props) {
         )}
       </section>
     </div>
+    {viewer && (
+      <ScheduleDetail
+        key={`${viewer.id}:${viewer.occurrence ?? ''}`}
+        id={viewer.id}
+        occurrence={viewer.occurrence}
+        day={selected}
+        mode={viewer.mode}
+        setMode={(m) => setViewer((v) => (v ? { ...v, mode: m } : v))}
+        onClose={() => setViewer(null)}
+        run={run}
+        go={go}
+        notes={notes}
+      />
+    )}
     <DragOverlay dropAnimation={null}>
       {dragging && <span className="cal-chip drag-ghost">{dragging.label}</span>}
     </DragOverlay>
