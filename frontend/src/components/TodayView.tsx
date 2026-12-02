@@ -6,6 +6,7 @@ import { useLiveQuery } from '../db/hooks'
 import { loadToday, setAssignmentStatus, toggleTodo } from '../db/store'
 import { addDays, datePart, formatDayTitle, timePart } from '../lib/date'
 import { dueLabel, isOverdue } from '../lib/due'
+import { holidayName } from '../lib/holidays'
 import type { Go } from '../lib/nav'
 import StatusSelect from './StatusSelect'
 import WelcomeCard from './WelcomeCard'
@@ -109,7 +110,10 @@ export default function TodayView({ run, go }: Props) {
   return (
     <div className="today">
       <div className="form-row">
-        <h2 className="today-title">{formatDayTitle(today)}</h2>
+        <h2 className="today-title">
+          {formatDayTitle(today)}
+          {holidayName(today) && <span className="holiday-tag">{holidayName(today)}</span>}
+        </h2>
         <span className="spacer" />
         <button className="ghost small" onClick={() => go({ tab: 'review' })}>📋 주간 리뷰</button>
       </div>

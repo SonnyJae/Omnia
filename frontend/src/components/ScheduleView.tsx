@@ -10,6 +10,7 @@ import {
 } from '../db/store'
 import { WEEKDAYS, datePart, formatDayTitle, monthGrid, today } from '../lib/date'
 import { isOverdue } from '../lib/due'
+import { holidayName } from '../lib/holidays'
 import { DragHandle, DraggableChip, DroppableDay, type DragItem } from './CalendarDnd'
 import ScheduleForm from './ScheduleForm'
 import ScheduleItem from './ScheduleItem'
@@ -132,12 +133,14 @@ export default function ScheduleView({ run, initialDate }: Props) {
           {grid.map((day, i) => {
             const chips = chipsFor(day, schedules, assignments, todos)
             const outside = Number(day.slice(5, 7)) - 1 !== month
+            const holiday = holidayName(day)
             const cls = [
               'cal-day',
               outside && 'outside',
               day === todayStr && 'today',
               day === selected && 'selected',
               i % 7 === 0 && 'sun',
+              holiday && 'holiday',
               i % 7 === 6 && 'sat',
             ].filter(Boolean).join(' ')
             // 모바일: 종류별 점 (일정 / 업무 / 할 일)
@@ -149,6 +152,7 @@ export default function ScheduleView({ run, initialDate }: Props) {
             return (
               <DroppableDay key={day} day={day} className={cls} onClick={() => selectDay(day)}>
                 <span className="cal-date">{Number(day.slice(8))}</span>
+                {holiday && <span className="cal-holiday" title={holiday}>{holiday}</span>}
                 {chips.slice(0, MAX_CHIPS).map((c) => <DraggableChip key={c.key} item={c.drag} className={c.className} />)}
                 {chips.length > MAX_CHIPS && <span className="cal-more">+{chips.length - MAX_CHIPS}</span>}
                 {dots.length > 0 && (
@@ -168,7 +172,10 @@ export default function ScheduleView({ run, initialDate }: Props) {
       </section>
 
       <section className="day-panel">
-        <h2>{formatDayTitle(selected)}</h2>
+        <h2>
+          {formatDayTitle(selected)}
+          {holidayName(selected) && <span className="holiday-tag">{holidayName(selected)}</span>}
+        </h2>
         <ScheduleForm
           key={selected}
           defaultDate={selected}

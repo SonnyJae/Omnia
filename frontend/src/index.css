@@ -142,6 +142,12 @@ button.danger { color: var(--danger); }
     color: var(--muted); font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
 }
+/* 공휴일 */
+.cal-day.holiday .cal-date { color: var(--high); }
+.cal-day.holiday.today .cal-date { color: var(--on-accent); }
+.cal-holiday { font-size: 0.68rem; color: var(--high); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; line-height: 1.2; }
+.holiday-tag { margin-left: 8px; font-size: 0.8rem; font-weight: 600; color: var(--high); vertical-align: middle; }
+@media (max-width: 520px) { .cal-holiday { display: none; } }
 /* 항목 안 태그 */
 .item-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 button.tag { border: none; cursor: pointer; font: inherit; font-size: 0.78rem; }
