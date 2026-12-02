@@ -3,6 +3,7 @@ import { STATUS_LABEL, STATUS_ORDER, type AssignmentInput, type AssignmentStatus
 import type { Priority } from '../api/todo'
 import { today } from '../lib/date'
 import ChecklistEditor from './ChecklistEditor'
+import DateInput from './DateInput'
 
 interface Props {
   initial?: AssignmentInput
@@ -70,7 +71,7 @@ export default function AssignmentForm({ initial, requesters, submitLabel = '추
       </div>
       <div className="form-row">
         <span className="field-label wide">기한</span>
-        <input type="date" value={form.dueDate ?? ''} onChange={(e) => set({ dueDate: e.target.value || null })} />
+        <DateInput placeholder="기한 (선택)" value={form.dueDate} onChange={(dueDate) => set({ dueDate })} />
         {form.dueDate && (
           <input
             type="time"

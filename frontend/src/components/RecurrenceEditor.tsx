@@ -1,4 +1,5 @@
 import { WEEKDAYS } from '../lib/date'
+import DateInput from './DateInput'
 import { FREQ_UNIT, describeRule, newRule, type Freq, type Recurrence } from '../lib/recurrence'
 
 interface Props {
@@ -71,13 +72,7 @@ export default function RecurrenceEditor({ value, start, onChange }: Props) {
       {value && (
         <div className="form-row">
           <span className="field-label">까지</span>
-          <input
-            type="date"
-            value={value.until ?? ''}
-            min={start}
-            onChange={(e) => set({ until: e.target.value || null })}
-            aria-label="반복 종료일"
-          />
+          <DateInput placeholder="종료일 없음" value={value.until} min={start} onChange={(until) => set({ until })} />
           <span className="muted small-text">{value.until ? '' : '비우면 계속 · '}{describeRule(value, start)}</span>
         </div>
       )}

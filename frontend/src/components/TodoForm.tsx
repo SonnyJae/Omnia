@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import type { Priority, TodoInput } from '../api/todo'
 import { today } from '../lib/date'
+import DateInput from './DateInput'
 import RecurrenceEditor from './RecurrenceEditor'
 
 interface Props {
@@ -38,13 +39,11 @@ export default function TodoForm({ initial = empty, submitLabel = '추가', onSu
         autoFocus={Boolean(onCancel)}
       />
       <div className="form-row">
-        <input
-          type="date"
-          aria-label="마감일"
-          title="마감일"
-          value={form.dueDate ?? ''}
+        <DateInput
+          placeholder="마감일 (선택)"
+          value={form.dueDate}
           // 마감일을 지우면 반복도 해제 (반복은 마감일 기준)
-          onChange={(e) => setForm({ ...form, dueDate: e.target.value || null, recurrence: e.target.value ? form.recurrence : null })}
+          onChange={(dueDate) => setForm({ ...form, dueDate, recurrence: dueDate ? form.recurrence : null })}
         />
         <select
           value={form.priority}

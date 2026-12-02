@@ -130,6 +130,18 @@ button.danger { color: var(--danger); }
 .todo-main input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--accent); flex-shrink: 0; }
 .todo-title { flex: 1; min-width: 0; cursor: default; word-break: break-word; }
 .memo-mark { margin-left: 6px; font-size: 0.85rem; cursor: pointer; }
+/* 비워 둘 수 있는 날짜 칸: 터치 기기(모바일)는 빈 칸이 공백으로 보여서 안내 문구를 겹쳐 보여 준다 */
+.date-field { position: relative; display: inline-flex; align-items: center; }
+.date-placeholder { display: none; }
+.date-clear { position: absolute; right: 4px; background: none; border: none; color: var(--muted); padding: 4px 6px; font-size: 0.8rem; cursor: pointer; }
+.date-field:has(.date-clear) input[type='date'] { padding-right: 28px; }
+@media (pointer: coarse) {
+  .date-field.is-empty input[type='date'] { color: transparent; }
+  .date-field.is-empty .date-placeholder {
+    display: block; position: absolute; left: 10px; right: 8px; pointer-events: none;
+    color: var(--muted); font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+}
 /* 알림 설정 */
 .notify-list { border: none; padding: 0; margin: 8px 0; display: flex; flex-direction: column; gap: 10px; }
 .notify-list:disabled { opacity: 0.5; }
@@ -508,6 +520,8 @@ mark { background: color-mix(in srgb, var(--medium) 45%, transparent); color: in
   /* 날짜·시간 입력: 남은 너비를 나눠 쓰되 값이 잘리지 않는 최소 너비는 지킨다.
      (flex: 1 만 주면 버튼과 한 줄에 있을 때 67px 까지 줄어 '2026.' 만 보였음) */
   .form-row input[type='date'] { flex: 1 1 10em; min-width: 10em; }
+  .form-row .date-field { flex: 1 1 10em; min-width: 10em; }
+  .form-row .date-field input[type='date'] { width: 100%; min-width: 0; }
   .form-row input[type='time'] { flex: 1 1 7em; min-width: 7em; }
   /* iOS: 비어 있는 날짜 칸이 높이 0 으로 접히거나 가운데 정렬되는 문제 */
   .form-row input[type='date'], .form-row input[type='time'] { min-height: 42px; }
