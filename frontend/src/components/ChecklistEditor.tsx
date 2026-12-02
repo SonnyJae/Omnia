@@ -4,10 +4,14 @@ import type { ChecklistItem } from '../api/assignment'
 interface Props {
   items: ChecklistItem[]
   onChange: (items: ChecklistItem[]) => void
+  title?: string
+  placeholder?: string
+  /** 새 항목 칸에 바로 커서 */
+  autoFocus?: boolean
 }
 
 /** 업무 폼 안의 체크리스트 편집기: 추가(Enter) · 수정 · 완료 체크 · 삭제 · 순서 이동 */
-export default function ChecklistEditor({ items, onChange }: Props) {
+export default function ChecklistEditor({ items, onChange, title = '체크리스트', placeholder = '세부 단계 추가 (Enter)', autoFocus }: Props) {
   const [draft, setDraft] = useState('')
 
   const add = () => {
@@ -37,7 +41,7 @@ export default function ChecklistEditor({ items, onChange }: Props) {
 
   return (
     <div className="checklist-editor">
-      <div className="memo-heading">체크리스트 {items.length > 0 && `(${items.filter((c) => c.done).length}/${items.length})`}</div>
+      <div className="memo-heading">{title} {items.length > 0 && `(${items.filter((c) => c.done).length}/${items.length})`}</div>
       {items.map((c, i) => (
         <div key={i} className="check-row">
           <input type="checkbox" checked={c.done} onChange={(e) => update(i, { done: e.target.checked })} aria-label="완료" />
@@ -50,7 +54,8 @@ export default function ChecklistEditor({ items, onChange }: Props) {
       <div className="check-row">
         <input
           className="grow"
-          placeholder="세부 단계 추가 (Enter)"
+          placeholder={placeholder}
+          autoFocus={autoFocus}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={onKey}

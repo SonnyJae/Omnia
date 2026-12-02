@@ -117,9 +117,9 @@ export default function AssignmentForm({ initial, requesters, submitLabel = '추
       </div>
       {showMore && (
         <>
-          <MemoEditor placeholder="지시 내용 (어떻게 하라고 했는지)" value={form.instructions ?? ''} onChange={(instructions) => set({ instructions })} />
+          <MemoEditor checklist={false} placeholder="지시 내용 (어떻게 하라고 했는지)" value={form.instructions ?? ''} onChange={(instructions) => set({ instructions })} />
           <ChecklistEditor items={form.checklist} onChange={(checklist) => set({ checklist })} />
-          <MemoEditor placeholder="처리 결과 (어떻게 처리했는지)" rows={3} value={form.result ?? ''} onChange={(result) => set({ result })} />
+          <MemoEditor checklist={false} placeholder="처리 결과 (어떻게 처리했는지)" rows={3} value={form.result ?? ''} onChange={(result) => set({ result })} />
         </>
       )}
     </form>

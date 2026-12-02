@@ -1,5 +1,6 @@
-import { useRef } from 'react'
-import { toggleTask } from '../lib/markdownTasks'
+import { useEffect, useRef, useState } from 'react'
+import { joinTasks, splitTasks, type TaskItem } from '../lib/markdownTasks'
+import ChecklistEditor from './ChecklistEditor'
 import Markdown from './Markdown'
 
 interface Props {
@@ -8,21 +9,51 @@ interface Props {
   placeholder: string
   rows?: number
   autoFocus?: boolean
+  /**
+   * 체크 목록을 체크박스로 편집 (기본 켬). 따로 체크리스트가 있는 칸(업무 지시 내용 등)은 끈다.
+   * 저장 형식은 그대로 '- [ ] 항목' (다른 기기·내보내기와 호환) — 글 아래에 모아 둔다.
+   */
+  checklist?: boolean
 }
 
 /** 서식 기호가 들어 있는지 (있을 때만 미리보기를 보여 준다) */
-const FORMATTED = /\*\*|~~|`|^\s*[-*+] |^\s*\d+\. |^#{1,6} |\[[ xX]\]|\]\(|https?:\/\//m
+const FORMATTED = /\*\*|~~|`|^\s*[-*+] |^\s*\d+\. |^#{1,6} |\]\(|https?:\/\//m
 
 /**
- * 메모 입력: 기호를 외우지 않아도 되게 서식 버튼 + 실제 보이는 모양 미리보기.
- * 저장 형식은 그대로 마크다운 (다른 기기·내보내기와 호환).
+ * 메모 입력: 글 칸 + (필요하면) 체크박스 목록.
+ * 기호를 외우지 않아도 되게 서식 버튼, 서식을 쓰면 실제 보이는 모양 미리보기.
  */
-export default function MemoEditor({ value, onChange, placeholder, rows = 4, autoFocus }: Props) {
+export default function MemoEditor({ value, onChange, placeholder, rows = 4, autoFocus, checklist = true }: Props) {
   const ref = useRef<HTMLTextAreaElement>(null)
+  const split = () => (checklist ? splitTasks(value) : { text: value, tasks: [] as TaskItem[] })
+  const [text, setText] = useState(() => split().text)
+  const [tasks, setTasks] = useState<TaskItem[]>(() => split().tasks)
+  const [showChecklist, setShowChecklist] = useState(() => split().tasks.length > 0)
+  /** ☐ 체크를 누를 때마다 체크 목록의 새 항목 칸으로 커서 */
+  const [focusTick, setFocusTick] = useState(0)
+  /** 마지막으로 내보낸 값 — 바깥에서 값을 바꾸면(저장 후 비우기 등) 다시 나눈다 */
+  const emitted = useRef(value)
+
+  useEffect(() => {
+    if (value === emitted.current) return
+    emitted.current = value
+    const s = checklist ? splitTasks(value) : { text: value, tasks: [] }
+    setText(s.text)
+    setTasks(s.tasks)
+    setShowChecklist(s.tasks.length > 0)
+  }, [value, checklist])
+
+  const emit = (nextText: string, nextTasks: TaskItem[]) => {
+    const v = checklist ? joinTasks(nextText, nextTasks) : nextText
+    emitted.current = v
+    onChange(v)
+  }
+  const changeText = (t: string) => { setText(t); emit(t, tasks) }
+  const changeTasks = (ts: TaskItem[]) => { setTasks(ts); emit(text, ts) }
 
   /** 바꾼 뒤 커서·선택 위치를 되돌려 놓는다 */
-  const apply = (next: string, selStart: number, selEnd: number) => {
-    onChange(next)
+  const applyText = (next: string, selStart: number, selEnd: number) => {
+    changeText(next)
     requestAnimationFrame(() => {
       const el = ref.current
       if (!el) return
@@ -36,50 +67,81 @@ export default function MemoEditor({ value, onChange, placeholder, rows = 4, aut
     const el = ref.current
     if (!el) return
     const { selectionStart: s, selectionEnd: e } = el
-    const picked = value.slice(s, e) || sample
-    const next = value.slice(0, s) + before + picked + after + value.slice(e)
-    apply(next, s + before.length, s + before.length + picked.length)
+    const picked = text.slice(s, e) || sample
+    const next = text.slice(0, s) + before + picked + after + text.slice(e)
+    applyText(next, s + before.length, s + before.length + picked.length)
   }
 
-  /** 선택한 줄들(없으면 지금 줄) 앞에 기호 붙이기 — 이미 붙어 있으면 떼기 */
-  const prefixLines = (prefix: string) => {
+  /** 선택한 줄들(없으면 지금 줄)의 범위 */
+  const lineRange = () => {
     const el = ref.current
-    if (!el) return
+    if (!el) return null
     const { selectionStart: s, selectionEnd: e } = el
-    const lineStart = value.lastIndexOf('\n', s - 1) + 1
-    const lineEndIdx = value.indexOf('\n', e)
-    const lineEnd = lineEndIdx === -1 ? value.length : lineEndIdx
-    const lines = value.slice(lineStart, lineEnd).split('\n')
-    const allHave = lines.every((l) => l.startsWith(prefix))
-    const changed = lines.map((l) => (allHave ? l.slice(prefix.length) : prefix + l)).join('\n')
-    const next = value.slice(0, lineStart) + changed + value.slice(lineEnd)
-    apply(next, lineStart, lineStart + changed.length)
+    const start = text.lastIndexOf('\n', s - 1) + 1
+    const endIdx = text.indexOf('\n', e)
+    const end = endIdx === -1 ? text.length : endIdx
+    return { start, end, lines: text.slice(start, end).split('\n'), hasSelection: s !== e }
   }
 
-  const showPreview = value.trim() !== '' && FORMATTED.test(value)
+  /** 선택한 줄들 앞에 '- ' 붙이기 / 떼기 */
+  const toggleList = () => {
+    const r = lineRange()
+    if (!r) return
+    const all = r.lines.every((l) => l.startsWith('- '))
+    const changed = r.lines.map((l) => (all ? l.slice(2) : `- ${l}`)).join('\n')
+    applyText(text.slice(0, r.start) + changed + text.slice(r.end), r.start, r.start + changed.length)
+  }
+
+  /** ☐ 체크: 글을 고른 채 누르면 그 줄들을 체크 항목으로 옮기고, 아니면 체크 목록을 열어 새 항목 칸으로 */
+  const addChecklist = () => {
+    const r = lineRange()
+    if (r?.hasSelection) {
+      const picked = r.lines.map((l) => l.replace(/^[-*+]\s+/, '').trim()).filter(Boolean)
+      if (picked.length) {
+        const nextText = (text.slice(0, r.start) + text.slice(r.end)).replace(/\n{3,}/g, '\n\n')
+        const nextTasks = [...tasks, ...picked.map((t) => ({ text: t, done: false }))]
+        setText(nextText)
+        setTasks(nextTasks)
+        emit(nextText, nextTasks)
+      }
+    }
+    setShowChecklist(true)
+    setFocusTick((n) => n + 1)
+  }
+
+  const showPreview = text.trim() !== '' && FORMATTED.test(text)
 
   return (
     <div className="memo-editor">
       <div className="memo-toolbar" role="toolbar" aria-label="서식">
         <button type="button" onClick={() => wrap('**', '**', '굵은 글씨')} title="굵게"><b>B</b> 굵게</button>
-        <button type="button" onClick={() => prefixLines('- ')} title="목록">• 목록</button>
-        <button type="button" onClick={() => prefixLines('- [ ] ')} title="체크 목록">☐ 체크</button>
+        <button type="button" onClick={toggleList} title="목록">• 목록</button>
+        {checklist && <button type="button" onClick={addChecklist} title="체크 목록">☐ 체크</button>}
         <button type="button" onClick={() => wrap('[', '](https://)', '링크 이름')} title="링크 (괄호 안에 주소를 넣으세요)">🔗 링크</button>
       </div>
       <textarea
         ref={ref}
         placeholder={placeholder}
         rows={rows}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
+        value={text}
+        onChange={(e) => changeText(e.target.value)}
         autoFocus={autoFocus}
       />
       {showPreview && (
         <div className="memo-preview">
           <span className="memo-preview-label">미리보기</span>
-          {/* 미리보기의 체크박스를 눌러도 체크됨 (입력 중인 글에 바로 반영) */}
-          <Markdown text={value} onToggleTask={(i) => onChange(toggleTask(value, i))} />
+          <Markdown text={text} />
         </div>
+      )}
+      {checklist && showChecklist && (
+        <ChecklistEditor
+          key={focusTick}
+          items={tasks}
+          onChange={changeTasks}
+          title="☐ 체크 목록"
+          placeholder="체크 항목 추가 (Enter)"
+          autoFocus={focusTick > 0}
+        />
       )}
     </div>
   )

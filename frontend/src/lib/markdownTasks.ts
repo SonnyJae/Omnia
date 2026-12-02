@@ -27,6 +27,32 @@ export function toggleTask(text: string, index: number): string {
   return text
 }
 
+export interface TaskItem {
+  text: string
+  done: boolean
+}
+
+/** 맨 앞(들여쓰기 없음)의 체크 목록 줄만 따로 떼어 낸다 → 편집기에서 체크박스 목록으로 보여 주기 위함 */
+export function splitTasks(value: string): { text: string; tasks: TaskItem[] } {
+  const rest: string[] = []
+  const tasks: TaskItem[] = []
+  let inCode = false
+  for (const line of value.split('\n')) {
+    if (/^\s*(```|~~~)/.test(line)) inCode = !inCode
+    const m = !inCode && /^[-*+]\s+\[( |x|X)\]\s?(.*)$/.exec(line)
+    if (m) tasks.push({ text: m[2], done: m[1] !== ' ' })
+    else rest.push(line)
+  }
+  return { text: rest.join('\n').replace(/\n+$/, ''), tasks }
+}
+
+/** 글 + 체크 목록 → 저장할 원문 (체크 목록은 글 아래에) */
+export function joinTasks(text: string, tasks: TaskItem[]): string {
+  const list = tasks.filter((t) => t.text.trim()).map((t) => `- [${t.done ? 'x' : ' '}] ${t.text.trim()}`).join('\n')
+  if (!list) return text
+  return text.trim() ? `${text.replace(/\s+$/, '')}\n\n${list}` : list
+}
+
 /** 체크 항목 수 / 체크된 수 */
 export function countTasks(text: string | null | undefined): { total: number; done: number } {
   let total = 0

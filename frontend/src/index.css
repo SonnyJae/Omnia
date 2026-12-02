@@ -217,7 +217,11 @@ button.danger { color: var(--danger); }
 .review-prompt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; padding: 10px 12px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); background: color-mix(in srgb, var(--accent) 8%, transparent); font-size: 0.9rem; }
 
 /* 메모 속 체크 목록: 눌러서 체크 */
-.md-interactive input[type='checkbox'] { cursor: pointer; accent-color: var(--accent); width: 16px; height: 16px; }
+.md-interactive input[type='checkbox'] { cursor: pointer; accent-color: var(--accent); width: 18px; height: 18px; vertical-align: -3px; margin-right: 6px; }
+.md-interactive li:has(> input[type='checkbox']) { cursor: pointer; border-radius: 6px; padding: 2px 4px; margin-left: -4px; }
+.md-interactive li:has(> input[type='checkbox']):hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+@media (hover: none) { .md-interactive input[type='checkbox'] { width: 22px; height: 22px; } .md-interactive li:has(> input[type='checkbox']) { padding: 6px 4px; } }
+.memo-editor .checklist-editor { margin-top: 4px; }
 .md-interactive li:has(> input[type='checkbox']:checked) { color: var(--muted); text-decoration: line-through; }
 
 /* 메모 입력 (서식 버튼 + 미리보기) */
