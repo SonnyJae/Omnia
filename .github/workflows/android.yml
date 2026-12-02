@@ -1,10 +1,12 @@
 # 안드로이드 설치 파일(APK)을 빌드한다. 서버 없이 기기 안 저장(로컬 전용)으로 동작.
-# 결과: Actions 실행 화면 아래 Artifacts 의 'omnia-android' (zip 안에 APK)
+# 결과: Actions 실행 화면 아래 Artifacts 의 'omnia-android' (zip 안에 APK) + Releases 고정 링크
+# - main 에 push:   https://github.com/SonnyJae/Omnia/releases/download/android-latest/Omnia.apk
+# - feat/* 에 push: https://github.com/SonnyJae/Omnia/releases/download/android-preview/Omnia.apk (시험판)
 name: Build Android APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feat/**']
     paths:
       - 'frontend/**'
       - '.github/workflows/android.yml'
@@ -13,6 +15,13 @@ on:
       - 'frontend/**'
       - '.github/workflows/android.yml'
   workflow_dispatch:
+
+permissions:
+  contents: write   # Releases 업로드
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   apk:
@@ -49,3 +58,22 @@ jobs:
           name: omnia-android
           path: apk/*.apk
           retention-days: 30
+      # 고정 링크로 받을 수 있게 Releases 에도 올린다 ('latest' 표시는 데스크톱 릴리스가 가지도록 --latest=false)
+      - name: Releases 교체
+        if: github.event_name == 'push'
+        working-directory: ${{ github.workspace }}   # APK 는 저장소 루트의 apk/ 에 있음
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${GITHUB_REF}" = "refs/heads/main" ]; then
+            TAG=android-latest; TITLE="Omnia 안드로이드 (최신)"; EXTRA=""
+          else
+            TAG=android-preview; TITLE="Omnia 안드로이드 시험판 (${GITHUB_REF_NAME})"; EXTRA="--prerelease"
+          fi
+          cp apk/*.apk apk/Omnia.apk
+          gh release delete "$TAG" --cleanup-tag -y || true
+          gh release create "$TAG" apk/Omnia.apk \
+            --target "$GITHUB_SHA" \
+            --title "$TITLE" \
+            --notes "${GITHUB_REF_NAME} ${GITHUB_SHA::7} 자동 빌드 (#${{ github.run_number }}). 휴대폰에서 받아 설치 → '출처를 알 수 없는 앱' 허용. 같은 키로 서명돼 덮어 설치해도 데이터 유지." \
+            --latest=false $EXTRA
