@@ -5,6 +5,7 @@ import { syncLabel, syncNow, testServer, updateSyncConfig } from '../db/sync'
 import { exportToFile, importFromFile, importMessage } from '../lib/backup'
 import { isNative, isStandalone } from '../lib/platform'
 import { canSync } from '../lib/syncConfig'
+import NotifySettingsCard from './NotifySettingsCard'
 
 // 안드로이드 파일 선택기는 .json 을 다른 형식으로 인식해 회색 처리하는 경우가 있어 앱에서는 거르지 않음
 const jsonAccept = isNative ? undefined : 'application/json,.json'
@@ -82,6 +83,8 @@ export default function SettingsView({ run }: Props) {
           ))}
         </div>
       </section>
+
+      <NotifySettingsCard run={run} />
 
       <section className="card">
         <h2>동기화</h2>

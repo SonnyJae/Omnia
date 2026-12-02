@@ -10,6 +10,8 @@ import TodayView from './components/TodayView'
 import TodoView from './components/TodoView'
 import { useTheme } from './db/hooks'
 import { startSync } from './db/sync'
+import { startNotifier } from './lib/notifier'
+import { desktop } from './lib/platform'
 import type { NavTarget, Tab } from './lib/nav'
 import { toggleTheme } from './lib/theme'
 
@@ -52,6 +54,10 @@ export default function App() {
     setError(null)
     setNav((prev) => ({ ...target, seq: prev.seq + 1 }))
   }, [])
+
+  // 알림 (데스크톱 토스트 / 안드로이드 예약 / 브라우저) — 누르면 해당 화면으로
+  useEffect(() => startNotifier(go), [go])
+  useEffect(() => desktop?.onNavigate?.((target) => go(target as NavTarget)), [go])
 
   // 이동 대상 항목으로 스크롤 + 잠깐 강조 (데이터가 비동기로 그려지므로 몇 프레임 재시도)
   useEffect(() => {

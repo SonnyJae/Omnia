@@ -1,7 +1,10 @@
 // Omnia 설치형 데스크톱 앱 (Electron)
 // - 빌드된 프론트(app/)를 app://omnia 주소로 띄운다 (보안 컨텍스트 → IndexedDB 등 정상 동작)
 // - 데이터는 이 PC의 앱 전용 저장소(IndexedDB)에 저장, 서버 동기화는 설정에서 켜고 끈다
-const { app, BrowserWindow, dialog, ipcMain, nativeTheme, net, protocol, shell } = require('electron')
+// - 창을 닫아도 트레이에 남아 알림(Windows 토스트)을 보낸다. 완전히 끄려면 트레이 메뉴 → 종료
+const {
+  app, BrowserWindow, Menu, Notification, Tray, dialog, ipcMain, nativeImage, nativeTheme, net, protocol, shell,
+} = require('electron')
 const fs = require('node:fs/promises')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
@@ -10,6 +13,13 @@ const SCHEME = 'app'
 const HOST = 'omnia'
 const APP_URL = `${SCHEME}://${HOST}/`
 const DIST = path.join(__dirname, 'app')
+const ICON = path.join(__dirname, 'build', 'icon.png')
+/** 설치형 appId 와 같아야 토스트에 'Omnia' 이름·아이콘이 나온다 */
+const APP_ID = 'com.omnia.desktop'
+/** 로그인 시 자동 실행으로 켜졌을 때: 창 없이 트레이로 시작 */
+const START_HIDDEN = process.argv.includes('--hidden')
+
+app.setAppUserModelId(APP_ID)
 
 protocol.registerSchemesAsPrivileged([
   { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
@@ -22,6 +32,12 @@ if (!app.requestSingleInstanceLock()) {
 
 /** @type {BrowserWindow | null} */
 let win = null
+/** @type {Tray | null} */
+let tray = null
+/** 트레이 메뉴 '종료' 등으로 진짜 끄는 중 (아니면 창 닫기 = 트레이로 숨기기) */
+let quitting = false
+/** 표시 중인 토스트 (참조를 잃으면 클릭 이벤트가 사라짐) */
+const shownNotifications = new Set()
 
 /** app://omnia/경로 → app/ 폴더의 파일. 없는 경로는 index.html (SPA) */
 async function serveFile(request) {
@@ -44,7 +60,8 @@ function createWindow() {
     minWidth: 360,
     minHeight: 480,
     title: 'Omnia',
-    icon: path.join(__dirname, 'build', 'icon.png'),
+    icon: ICON,
+    show: !START_HIDDEN,
     autoHideMenuBar: true,
     // 화면이 그려지기 전 창 배경 (OS 다크 모드면 어둡게 → 번쩍임 방지)
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#1a1a1a' : '#f6f5f2',
@@ -54,7 +71,17 @@ function createWindow() {
       sandbox: true,
       nodeIntegration: false,
       spellcheck: false,
+      // 창을 숨겨도 알림 타이머가 늦어지지 않게
+      backgroundThrottling: false,
     },
+  })
+
+  // 닫기 = 트레이로 숨기기
+  win.on('close', (event) => {
+    if (quitting || process.env.OMNIA_SMOKE_TEST) return
+    event.preventDefault()
+    win?.hide()
+    void showTrayHintOnce()
   })
 
   // 메모 속 링크 등 외부 주소는 기본 브라우저로
@@ -74,6 +101,94 @@ function createWindow() {
   return win
 }
 
+function showWindow() {
+  if (!win) createWindow()
+  if (!win) return
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+}
+
+// ─── 트레이 ───────────────────────────────────────────────
+
+/** 로그인 항목에 등록할 실행 파일 (포터블은 압축 풀린 임시 경로가 아니라 원래 exe) */
+const loginItem = () => ({ path: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath, args: ['--hidden'] })
+
+function getAutoLaunch() {
+  if (!app.isPackaged) return false // 개발 실행(electron .)은 등록하지 않음
+  return app.getLoginItemSettings(loginItem()).openAtLogin
+}
+
+function setAutoLaunch(on) {
+  if (!app.isPackaged) return false
+  app.setLoginItemSettings({ ...loginItem(), openAtLogin: Boolean(on) })
+  refreshTrayMenu()
+  return getAutoLaunch()
+}
+
+function refreshTrayMenu() {
+  if (!tray) return
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Omnia 열기', click: showWindow },
+    { type: 'separator' },
+    {
+      label: '로그인할 때 자동 실행',
+      type: 'checkbox',
+      enabled: app.isPackaged,
+      checked: getAutoLaunch(),
+      click: (item) => setAutoLaunch(item.checked),
+    },
+    { type: 'separator' },
+    { label: '종료', click: () => { quitting = true; app.quit() } },
+  ]))
+}
+
+function createTray() {
+  tray = new Tray(nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 }))
+  tray.setToolTip('Omnia')
+  tray.on('click', showWindow)
+  tray.on('double-click', showWindow)
+  refreshTrayMenu()
+}
+
+/** 처음 창을 닫았을 때 한 번: 트레이에서 계속 실행 중임을 알림 */
+async function showTrayHintOnce() {
+  const flag = path.join(app.getPath('userData'), 'tray-hint-shown')
+  try {
+    await fs.access(flag)
+    return
+  } catch {
+    // 아직 안내 안 함
+  }
+  await fs.writeFile(flag, '1').catch(() => {})
+  notify({ title: 'Omnia 는 트레이에서 실행 중이에요', body: '알림을 계속 보내 드려요. 완전히 끄려면 트레이 아이콘 → 종료.' })
+}
+
+// ─── 알림 (Windows 토스트) ─────────────────────────────────
+
+/** @param {{ title: string, body: string, target?: unknown }} p */
+function notify({ title, body, target }) {
+  if (!Notification.isSupported()) return
+  const n = new Notification({ title, body, icon: ICON })
+  shownNotifications.add(n)
+  const forget = () => shownNotifications.delete(n)
+  n.on('click', () => {
+    showWindow()
+    if (target) win?.webContents.send('omnia:navigate', target)
+    forget()
+  })
+  n.on('close', forget)
+  n.on('failed', forget)
+  n.show()
+}
+
+ipcMain.on('omnia:notify', (_event, p) => {
+  if (!p || typeof p.title !== 'string' || typeof p.body !== 'string') return
+  notify({ title: p.title.slice(0, 200), body: p.body.slice(0, 1000), target: p.target })
+})
+ipcMain.handle('omnia:auto-launch:get', () => getAutoLaunch())
+ipcMain.handle('omnia:auto-launch:set', (_event, on) => setAutoLaunch(on))
+
 // 웹 화면 → 저장 대화상자로 JSON 저장
 ipcMain.handle('omnia:save-file', async (_event, { defaultName, content }) => {
   if (typeof defaultName !== 'string' || typeof content !== 'string') throw new Error('잘못된 요청')
@@ -87,19 +202,18 @@ ipcMain.handle('omnia:save-file', async (_event, { defaultName, content }) => {
   return result.filePath
 })
 
-app.on('second-instance', () => {
-  if (win) {
-    if (win.isMinimized()) win.restore()
-    win.focus()
-  }
-})
+// 이미 실행 중(트레이 포함)인데 또 실행하면 기존 창을 띄운다
+app.on('second-instance', showWindow)
+app.on('before-quit', () => { quitting = true })
 
 app.whenReady().then(() => {
   protocol.handle(SCHEME, serveFile)
   const w = createWindow()
+  if (!process.env.OMNIA_SMOKE_TEST) createTray()
   if (process.env.OMNIA_SMOKE_TEST) runSmokeTest(w)
 })
 
+// 창을 닫아도 트레이로 숨기므로 여기 오는 건 진짜 종료 때
 app.on('window-all-closed', () => app.quit())
 
 /**

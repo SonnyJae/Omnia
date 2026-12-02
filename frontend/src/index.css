@@ -130,6 +130,12 @@ button.danger { color: var(--danger); }
 .todo-main input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--accent); flex-shrink: 0; }
 .todo-title { flex: 1; min-width: 0; cursor: default; word-break: break-word; }
 .memo-mark { margin-left: 6px; font-size: 0.85rem; cursor: pointer; }
+/* 알림 설정 */
+.notify-list { border: none; padding: 0; margin: 8px 0; display: flex; flex-direction: column; gap: 10px; }
+.notify-list:disabled { opacity: 0.5; }
+.notify-hint { margin: 2px 0 0 26px; }
+.notify-sub { margin: -4px 0 0 26px; font-size: 0.9rem; }
+.form-row.inline { display: inline-flex; gap: 6px; }
 /* 드래그 */
 .drag-handle { background: none; border: none; padding: 0 4px; color: var(--muted); cursor: grab; touch-action: none; font-size: 1rem; line-height: 1; }
 .drag-handle:active { cursor: grabbing; }

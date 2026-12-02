@@ -3,6 +3,13 @@ interface OmniaDesktop {
   isDesktop: true
   /** 저장 대화상자를 띄워 텍스트 파일 저장. 취소하면 null, 저장하면 경로 */
   saveFile(defaultName: string, content: string): Promise<string | null>
+  /** Windows 토스트 알림 (누르면 창을 띄우고 target 화면으로) */
+  notify?(payload: { title: string; body: string; target: unknown }): void
+  /** 토스트를 눌렀을 때 이동 요청 받기 → 해제 함수 */
+  onNavigate?(fn: (target: unknown) => void): () => void
+  /** 로그인할 때 자동 실행 (트레이로 숨긴 채 시작) */
+  getAutoLaunch?(): Promise<boolean>
+  setAutoLaunch?(on: boolean): Promise<boolean>
 }
 
 declare global {

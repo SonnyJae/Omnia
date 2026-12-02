@@ -5,4 +5,15 @@ contextBridge.exposeInMainWorld('omniaDesktop', {
   isDesktop: true,
   /** 저장 대화상자로 텍스트 파일 저장 → 경로, 취소 시 null */
   saveFile: (defaultName, content) => ipcRenderer.invoke('omnia:save-file', { defaultName, content }),
+  /** Windows 토스트 알림 */
+  notify: (payload) => ipcRenderer.send('omnia:notify', payload),
+  /** 토스트를 눌렀을 때 이동 요청 → 해제 함수 */
+  onNavigate: (fn) => {
+    const listener = (_event, target) => fn(target)
+    ipcRenderer.on('omnia:navigate', listener)
+    return () => ipcRenderer.removeListener('omnia:navigate', listener)
+  },
+  /** 로그인할 때 자동 실행 (트레이로 시작) */
+  getAutoLaunch: () => ipcRenderer.invoke('omnia:auto-launch:get'),
+  setAutoLaunch: (on) => ipcRenderer.invoke('omnia:auto-launch:set', on),
 })
