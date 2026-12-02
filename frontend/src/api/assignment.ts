@@ -35,6 +35,8 @@ export interface Assignment {
   checklist: ChecklistItem[]
   /** 완료(DONE)한 시각 (ISO, 완료가 아니면 null. 기능 이전 항목은 undefined) */
   completedAt?: string | null
+  /** 태그·프로젝트 (기능 이전 항목은 undefined) */
+  tags?: string[]
   deleted: boolean
   createdAt: string
   editedAt: string
@@ -42,4 +44,4 @@ export interface Assignment {
 }
 
 export type AssignmentInput = Pick<Assignment,
-  'title' | 'requester' | 'assignedDate' | 'dueDate' | 'dueTime' | 'status' | 'priority' | 'instructions' | 'result' | 'checklist'>
+  'title' | 'requester' | 'assignedDate' | 'dueDate' | 'dueTime' | 'status' | 'priority' | 'instructions' | 'result' | 'checklist' | 'tags'>

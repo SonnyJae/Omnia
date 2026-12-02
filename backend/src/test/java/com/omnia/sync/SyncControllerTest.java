@@ -251,16 +251,20 @@ class SyncControllerTest {
         String open = UUID.randomUUID().toString();
         String task = UUID.randomUUID().toString();
         sync("""
-                {"todos":[{"id":"%s","title":"done","done":true,"completedAt":"2026-12-02T03:00:00Z","sortOrder":1.5,"editedAt":"2026-12-02T03:00:00Z"},
+                {"todos":[{"id":"%s","title":"done","done":true,"completedAt":"2026-12-02T03:00:00Z","sortOrder":1.5,"tags":[" #ProjA ","ProjA","b"],"editedAt":"2026-12-02T03:00:00Z"},
                           {"id":"%s","title":"open","done":false,"completedAt":"2026-12-02T03:00:00Z","editedAt":"2026-12-02T03:00:00Z"}],
                  "assignments":[{"id":"%s","title":"t","requester":"r","assignedDate":"2026-12-01","status":"DONE","priority":"LOW",
-                                 "completedAt":"2026-12-02T04:00:00Z","editedAt":"2026-12-02T04:00:00Z"}]}
+                                 "completedAt":"2026-12-02T04:00:00Z","tags":["ProjA"],"editedAt":"2026-12-02T04:00:00Z"}]}
                 """.formatted(done, open, task))
                 .andExpect(jsonPath("$.todos[?(@.title=='done')].completedAt").value(hasItem("2026-12-02T03:00:00Z")))
                 .andExpect(jsonPath("$.todos[?(@.title=='open')].completedAt").value(hasItem((Object) null)))
                 .andExpect(jsonPath("$.todos[?(@.title=='done')].sortOrder").value(hasItem(1.5)))
                 .andExpect(jsonPath("$.todos[?(@.title=='open')].sortOrder").value(hasItem((Object) null)))
-                .andExpect(jsonPath("$.assignments[0].completedAt").value("2026-12-02T04:00:00Z"));
+                .andExpect(jsonPath("$.assignments[0].completedAt").value("2026-12-02T04:00:00Z"))
+                .andExpect(jsonPath("$.assignments[0].tags[0]").value("ProjA"))
+                .andExpect(jsonPath("$.todos[?(@.title=='done')].tags[0]").value(hasItem("ProjA")))
+                .andExpect(jsonPath("$.todos[?(@.title=='done')].tags[1]").value(hasItem("b")))
+                .andExpect(jsonPath("$.todos[?(@.title=='open')].tags.length()").value(hasItem(0)));
     }
 
     @Test

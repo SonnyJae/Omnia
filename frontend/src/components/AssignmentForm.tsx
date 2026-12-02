@@ -4,6 +4,7 @@ import type { Priority } from '../api/todo'
 import { today } from '../lib/date'
 import ChecklistEditor from './ChecklistEditor'
 import DateInput from './DateInput'
+import TagInput from './TagInput'
 
 interface Props {
   initial?: AssignmentInput
@@ -12,16 +13,20 @@ interface Props {
   submitLabel?: string
   onSubmit: (input: AssignmentInput) => Promise<void> | void
   onCancel?: () => void
+  /** 태그 자동완성 */
+  allTags?: string[]
+  /** 새 업무의 기본 태그 (태그로 걸러 보는 중이면 그 태그) */
+  defaultTags?: string[]
 }
 
-const empty = (): AssignmentInput => ({
+const empty = (tags: string[] = []): AssignmentInput => ({
   title: '', requester: '', assignedDate: today(), dueDate: null, dueTime: null,
-  status: 'RECEIVED', priority: 'MEDIUM', instructions: null, result: null, checklist: [],
+  status: 'RECEIVED', priority: 'MEDIUM', instructions: null, result: null, checklist: [], tags,
 })
 
-export default function AssignmentForm({ initial, requesters, submitLabel = '추가', onSubmit, onCancel }: Props) {
+export default function AssignmentForm({ initial, requesters, submitLabel = '추가', onSubmit, onCancel, allTags = [], defaultTags = [] }: Props) {
   const [form, setForm] = useState<AssignmentInput>(() =>
-    initial ? { ...initial, checklist: initial.checklist ?? [] } : empty())
+    initial ? { ...initial, checklist: initial.checklist ?? [], tags: initial.tags ?? [] } : empty(defaultTags))
   const [showMore, setShowMore] = useState(Boolean(initial?.instructions || initial?.result || initial?.checklist?.length))
   const listId = useId()
 
@@ -40,7 +45,7 @@ export default function AssignmentForm({ initial, requesters, submitLabel = '추
       checklist: form.checklist.map((c) => ({ ...c, text: c.text.trim() })).filter((c) => c.text),
     })
     if (!onCancel) {
-      setForm(empty())
+      setForm(empty(defaultTags))
       setShowMore(false)
     }
   }
@@ -97,6 +102,7 @@ export default function AssignmentForm({ initial, requesters, submitLabel = '추
           {STATUS_ORDER.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
         </select>
       </div>
+      <TagInput tags={form.tags ?? []} allTags={allTags} onChange={(tags) => set({ tags })} />
       <div className="form-row">
         <button type="button" className="ghost" onClick={() => setShowMore((v) => !v)}>
           {showMore ? '상세 닫기' : `지시 내용·체크리스트·결과${form.checklist.length ? ` (${form.checklist.length})` : ''}`}

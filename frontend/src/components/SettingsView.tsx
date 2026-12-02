@@ -5,6 +5,9 @@ import { syncLabel, syncNow, testServer, updateSyncConfig } from '../db/sync'
 import { exportToFile, importFromFile, importMessage } from '../lib/backup'
 import { isNative, isStandalone } from '../lib/platform'
 import { canSync } from '../lib/syncConfig'
+import type { Go } from '../lib/nav'
+import { useLiveQuery } from '../db/hooks'
+import { TRASH_DAYS, listTrash } from '../db/store'
 import NotifySettingsCard from './NotifySettingsCard'
 
 // 안드로이드 파일 선택기는 .json 을 다른 형식으로 인식해 회색 처리하는 경우가 있어 앱에서는 거르지 않음
@@ -12,6 +15,7 @@ const jsonAccept = isNative ? undefined : 'application/json,.json'
 
 interface Props {
   run: (fn: () => Promise<void>) => Promise<void>
+  go: Go
 }
 
 function formatDateTime(iso: string | null) {
@@ -25,7 +29,8 @@ const THEME_OPTIONS: { value: ThemePref; label: string }[] = [
   { value: 'dark', label: '🌙 다크' },
 ]
 
-export default function SettingsView({ run }: Props) {
+export default function SettingsView({ run, go }: Props) {
+  const trashCount = useLiveQuery(listTrash)?.length ?? 0
   const sync = useSyncState()
   const theme = useTheme()
   const fileInput = useRef<HTMLInputElement>(null)
@@ -167,6 +172,14 @@ export default function SettingsView({ run }: Props) {
             </button>
           </div>
         )}
+      </section>
+
+      <section className="card">
+        <h2>휴지통</h2>
+        <p className="muted">삭제한 할 일·업무·일정·메모는 {TRASH_DAYS}일 동안 휴지통에서 되살릴 수 있어요.</p>
+        <div className="form-row">
+          <button className="ghost" onClick={() => go({ tab: 'trash' })}>🗑 휴지통 열기 ({trashCount})</button>
+        </div>
       </section>
 
       <section className="card">

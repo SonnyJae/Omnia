@@ -2,6 +2,7 @@ import { useState, type CSSProperties, type HTMLAttributes, type Ref } from 'rea
 import type { Todo, TodoInput } from '../api/todo'
 import { describeRule, normalizeRule } from '../lib/recurrence'
 import Markdown from './Markdown'
+import { TagList } from './TagInput'
 import TodoForm from './TodoForm'
 
 interface Props {
@@ -9,6 +10,9 @@ interface Props {
   onToggle: () => void
   onSave: (input: TodoInput) => Promise<void>
   onDelete: () => void
+  /** 태그를 눌렀을 때 (그 태그로 걸러 보기) */
+  onTag?: (tag: string) => void
+  allTags?: string[]
   /** 드래그 정렬용 (SortableTodoItem 이 넘김) */
   drag?: {
     ref: Ref<HTMLLIElement>
@@ -28,7 +32,7 @@ function dueLabel(dueDate: string | null, done: boolean) {
   return <span className={`badge ${overdue ? 'overdue' : ''}`}>{dueDate === today ? '오늘' : dueDate}</span>
 }
 
-export default function TodoItem({ todo, onToggle, onSave, onDelete, drag }: Props) {
+export default function TodoItem({ todo, onToggle, onSave, onDelete, onTag, allTags, drag }: Props) {
   const [editing, setEditing] = useState(false)
   const [memoOpen, setMemoOpen] = useState(false)
 
@@ -38,8 +42,9 @@ export default function TodoItem({ todo, onToggle, onSave, onDelete, drag }: Pro
         <TodoForm
           initial={{
             title: todo.title, dueDate: todo.dueDate, priority: todo.priority, memo: todo.memo,
-            recurrence: normalizeRule(todo.recurrence),
+            recurrence: normalizeRule(todo.recurrence), tags: todo.tags ?? [],
           }}
+          allTags={allTags}
           submitLabel="저장"
           onSubmit={async (input) => {
             await onSave(input)
@@ -71,6 +76,7 @@ export default function TodoItem({ todo, onToggle, onSave, onDelete, drag }: Pro
         {todo.recurrence && todo.dueDate && (
           <span className="repeat-mark" title={describeRule(normalizeRule(todo.recurrence)!, todo.dueDate)}>🔁</span>
         )}
+        <TagList tags={todo.tags} onTag={onTag} />
         {dueLabel(todo.dueDate, todo.done)}
         <div className="actions">
           <button className="ghost small" onClick={() => setEditing(true)}>수정</button>

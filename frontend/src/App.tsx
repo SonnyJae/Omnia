@@ -8,6 +8,8 @@ import SettingsView from './components/SettingsView'
 import SyncBadge from './components/SyncBadge'
 import TodayView from './components/TodayView'
 import TodoView from './components/TodoView'
+import TrashView from './components/TrashView'
+import UndoToast from './components/UndoToast'
 import { useTheme } from './db/hooks'
 import { startSync } from './db/sync'
 import { startNotifier } from './lib/notifier'
@@ -132,7 +134,10 @@ export default function App() {
       {tab === 'schedule' && <ScheduleView key={viewKey} run={run} initialDate={nav.date} />}
       {tab === 'note' && <NotesView key={viewKey} run={run} />}
       {tab === 'search' && <SearchView go={go} query={searchQuery} onQuery={setSearchQuery} />}
-      {tab === 'settings' && <SettingsView run={run} />}
+      {tab === 'settings' && <SettingsView run={run} go={go} />}
+      {tab === 'trash' && <TrashView key={viewKey} run={run} go={go} />}
+
+      <UndoToast run={run} />
     </div>
   )
 }

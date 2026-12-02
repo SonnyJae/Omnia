@@ -4,6 +4,7 @@ import { dueLabel, isOverdue } from '../lib/due'
 import AssignmentForm from './AssignmentForm'
 import Markdown from './Markdown'
 import StatusSelect from './StatusSelect'
+import { TagList } from './TagInput'
 
 interface Props {
   assignment: Assignment
@@ -12,11 +13,14 @@ interface Props {
   onToggleCheck: (index: number) => void
   onSave: (input: AssignmentInput) => Promise<void>
   onDelete: () => void
+  /** 태그를 눌렀을 때 (그 태그로 걸러 보기) */
+  onTag?: (tag: string) => void
+  allTags?: string[]
 }
 
 const priorityLabel = { HIGH: '높음', MEDIUM: '보통', LOW: '낮음' } as const
 
-export default function AssignmentItem({ assignment: a, requesters, onStatus, onToggleCheck, onSave, onDelete }: Props) {
+export default function AssignmentItem({ assignment: a, requesters, onStatus, onToggleCheck, onSave, onDelete, onTag, allTags }: Props) {
   const [editing, setEditing] = useState(false)
   const [open, setOpen] = useState(false)
   const done = a.status === 'DONE'
@@ -28,6 +32,7 @@ export default function AssignmentItem({ assignment: a, requesters, onStatus, on
       <li className="todo-item editing" data-item-id={a.id}>
         <AssignmentForm
           initial={a}
+          allTags={allTags}
           requesters={requesters}
           submitLabel="저장"
           onSubmit={async (input) => {
@@ -71,6 +76,7 @@ export default function AssignmentItem({ assignment: a, requesters, onStatus, on
       <div className="assignment-meta">
         <span>👤 {a.requester}</span>
         <span>지시 {a.assignedDate.slice(5).replace('-', '/')}</span>
+        <TagList tags={a.tags} onTag={onTag} />
       </div>
       {open && hasDetail && (
         <div className="memo">

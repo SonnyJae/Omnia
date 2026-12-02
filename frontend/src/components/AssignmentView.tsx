@@ -7,6 +7,8 @@ import {
 import { isOverdue } from '../lib/due'
 import AssignmentForm from './AssignmentForm'
 import AssignmentItem from './AssignmentItem'
+import { countTags } from '../lib/tags'
+import { TagFilter } from './TagInput'
 
 interface Props {
   run: (fn: () => Promise<void>) => Promise<void>
@@ -27,14 +29,18 @@ export default function AssignmentView({ run, focusId }: Props) {
   const requesters = useLiveQuery(listRequesters) ?? []
   const [filter, setFilter] = useState<Filter>(focusId ? 'all' : 'active')
   const [requester, setRequester] = useState('')
+  const [tag, setTag] = useState<string | null>(null)
 
   const all = assignments ?? []
   const active = all.filter((a) => a.status !== 'DONE')
   const overdue = active.filter((a) => isOverdue(a.dueDate, false)).length
+  const tagCounts = countTags(all)
+  const allTags = tagCounts.map(([t]) => t)
 
   const shown = all
     .filter((a) => filter === 'all' || (filter === 'done') === (a.status === 'DONE'))
     .filter((a) => !requester || a.requester === requester)
+    .filter((a) => !tag || a.tags?.includes(tag))
     // 완료 목록은 최근 수정 순이 보기 편하다
     .sort((a, b) => (filter === 'done' ? b.editedAt.localeCompare(a.editedAt) : 0))
 
@@ -44,7 +50,13 @@ export default function AssignmentView({ run, focusId }: Props) {
         진행 중 {active.length}건{overdue > 0 && <span className="overdue-text"> · 기한 지남 {overdue}건</span>}
       </p>
 
-      <AssignmentForm requesters={requesters} onSubmit={(input) => run(() => createAssignment(input))} />
+      <AssignmentForm
+        key={tag ?? ''}
+        requesters={requesters}
+        allTags={allTags}
+        defaultTags={tag ? [tag] : []}
+        onSubmit={(input) => run(() => createAssignment(input))}
+      />
 
       <div className="filter-bar">
         <div className="chips">
@@ -61,6 +73,7 @@ export default function AssignmentView({ run, focusId }: Props) {
           </select>
         )}
       </div>
+      <TagFilter counts={tagCounts} value={tag} onChange={setTag} />
 
       {assignments === undefined ? (
         <p className="muted">불러오는 중…</p>
@@ -79,6 +92,8 @@ export default function AssignmentView({ run, focusId }: Props) {
               onToggleCheck={(index) => run(() => toggleChecklistItem(a.id, index))}
               onSave={(input) => run(() => updateAssignment(a.id, input))}
               onDelete={() => run(() => deleteAssignment(a.id))}
+              onTag={setTag}
+              allTags={allTags}
             />
           ))}
         </ul>

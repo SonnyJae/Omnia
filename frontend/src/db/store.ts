@@ -6,6 +6,7 @@ import type { Schedule, ScheduleInput, ScheduleOccurrence } from '../api/schedul
 import type { Todo, TodoInput } from '../api/todo'
 import { addDays, datePart, localDate, today as todayStr, weekStart } from '../lib/date'
 import { daysBetween, nextDue, normalizeRule, occurrencesBetween } from '../lib/recurrence'
+import { showUndo } from '../lib/undo'
 import { uuid } from '../lib/uuid'
 import { getAll, getOne, promisify, transaction } from './idb'
 
@@ -49,9 +50,12 @@ async function put<K extends Kind>(kind: K, item: ItemOf<K>) {
   notify(true)
 }
 
-async function create<K extends Kind>(kind: K, fields: Omit<ItemOf<K>, Meta>) {
+/** @returns 새 항목 id */
+async function create<K extends Kind>(kind: K, fields: Omit<ItemOf<K>, Meta>): Promise<string> {
   const t = now()
-  await put(kind, { ...fields, id: uuid(), deleted: false, createdAt: t, editedAt: t, updatedAt: null } as ItemOf<K>)
+  const id = uuid()
+  await put(kind, { ...fields, id, deleted: false, createdAt: t, editedAt: t, updatedAt: null } as ItemOf<K>)
+  return id
 }
 
 async function patch<K extends Kind>(kind: K, id: string, changes: Partial<ItemOf<K>>) {
@@ -60,7 +64,25 @@ async function patch<K extends Kind>(kind: K, id: string, changes: Partial<ItemO
   await put(kind, { ...strip<ItemOf<K>>(cur), ...changes, editedAt: now() })
 }
 
-const remove = (kind: Kind, id: string) => patch(kind, id, { deleted: true })
+const KIND_LABEL: Record<Kind, string> = { todos: '할 일을', schedules: '일정을', assignments: '업무를', notes: '메모를' }
+
+/** 삭제 (휴지통으로) + 되돌리기 */
+async function remove(kind: Kind, id: string) {
+  await patch(kind, id, { deleted: true })
+  showUndo(`${KIND_LABEL[kind]} 휴지통으로 옮겼어요`, () => restore(kind, id))
+}
+
+/** 휴지통에서 되살리기 */
+export const restore = (kind: Kind, id: string) => patch(kind, id, { deleted: false })
+
+/** 바꾸기 전 값으로 되돌리는 실행 취소 등록 */
+async function undoable<K extends Kind>(kind: K, id: string, message: string, changes: Partial<ItemOf<K>>) {
+  const cur = await getOne<ItemOf<K>>(kind, id)
+  if (!cur) return
+  const before = Object.fromEntries(Object.keys(changes).map((k) => [k, (cur as unknown as Record<string, unknown>)[k] ?? null])) as Partial<ItemOf<K>>
+  await patch(kind, id, changes)
+  showUndo(message, () => patch(kind, id, before))
+}
 
 // ─── 할 일 ─────────────────────────────────────────────────
 
@@ -70,7 +92,7 @@ const remove = (kind: Kind, id: string) => patch(kind, id, { deleted: true })
  */
 export async function listTodos(): Promise<Todo[]> {
   const order = (t: Todo) => t.sortOrder ?? null
-  return (await alive('todos')).sort((a, b) =>
+  return (await alive('todos')).map((t) => ({ ...t, tags: t.tags ?? [] })).sort((a, b) =>
     Number(a.done) - Number(b.done)
     || Number(order(a) !== null) - Number(order(b) !== null)
     || (order(a) ?? 0) - (order(b) ?? 0)
@@ -95,13 +117,13 @@ export async function reorderTodos(ids: string[]) {
 }
 
 /** 캘린더에서 할 일 마감일 옮기기 */
-export const moveTodoDue = (id: string, date: string) => patch('todos', id, { dueDate: date })
+export const moveTodoDue = (id: string, date: string) => undoable('todos', id, `마감일을 ${date.slice(5).replace('-', '/')}로 옮겼어요`, { dueDate: date })
 
 /** 반복은 마감일이 있어야 의미가 있다 */
 const todoFields = (input: TodoInput): TodoInput =>
   ({ ...input, recurrence: input.dueDate ? normalizeRule(input.recurrence) : null })
 
-export const createTodo = (input: TodoInput) => create('todos', { ...todoFields(input), done: false })
+export const createTodo = async (input: TodoInput): Promise<void> => { await create('todos', { ...todoFields(input), done: false }) }
 
 export async function updateTodo(id: string, input: TodoInput) {
   const cur = await getOne<Todo>('todos', id)
@@ -121,16 +143,22 @@ export async function toggleTodo(id: string) {
   const rule = normalizeRule(cur.recurrence)
   if (!cur.done && rule && cur.dueDate) {
     const next = nextDue(rule, cur.dueDate, todayStr())
+    let spawned: string | null = null
     if (next) {
-      await create('todos', {
-        title: cur.title, priority: cur.priority, memo: cur.memo, done: false, sortOrder: cur.sortOrder ?? null,
+      spawned = await create('todos', {
+        title: cur.title, priority: cur.priority, memo: cur.memo, done: false, sortOrder: cur.sortOrder ?? null, tags: cur.tags ?? [],
         dueDate: next, recurrence: { ...rule, anchor: rule.anchor ?? cur.dueDate },
       })
     }
     await patch('todos', id, { done: true, recurrence: null, completedAt: now() })
+    showUndo(next ? `완료! 다음 회차 ${next.slice(5).replace('-', '/')}` : '완료했어요', async () => {
+      if (spawned) await patch('todos', spawned, { deleted: true })
+      await patch('todos', id, { done: false, recurrence: cur.recurrence ?? null, completedAt: null })
+    })
     return
   }
   await patch('todos', id, { done: !cur.done, completedAt: cur.done ? null : now() })
+  if (!cur.done) showUndo('완료했어요', () => patch('todos', id, { done: false, completedAt: null }))
 }
 export const deleteTodo = (id: string) => remove('todos', id)
 
@@ -138,7 +166,7 @@ export const deleteTodo = (id: string) => remove('todos', id)
 
 const scheduleFields = (input: ScheduleInput): ScheduleInput => ({ ...input, recurrence: normalizeRule(input.recurrence) })
 
-export const createSchedule = (input: ScheduleInput) => create('schedules', scheduleFields(input))
+export const createSchedule = async (input: ScheduleInput): Promise<void> => { await create('schedules', scheduleFields(input)) }
 export const updateSchedule = (id: string, input: ScheduleInput) => patch('schedules', id, scheduleFields(input))
 export const deleteSchedule = (id: string) => remove('schedules', id)
 
@@ -148,6 +176,7 @@ export async function deleteScheduleOccurrence(id: string, date: string) {
   const rule = normalizeRule(cur?.recurrence)
   if (!rule) return remove('schedules', id)
   await patch('schedules', id, { recurrence: { ...rule, except: [...new Set([...rule.except, date])].sort() } })
+  showUndo(`${date.slice(5).replace('-', '/')} 일정만 삭제했어요`, () => patch('schedules', id, { recurrence: rule }))
 }
 
 /**
@@ -165,14 +194,18 @@ export async function moveSchedule(id: string, fromDay: string, toDay: string, o
     const span = daysBetween(datePart(cur.startAt), datePart(cur.endAt))
     const startAt = occurrence + cur.startAt.slice(10)
     const endAt = addDays(occurrence, span) + cur.endAt.slice(10)
-    await create('schedules', {
+    const copy = await create('schedules', {
       title: cur.title, allDay: cur.allDay, location: cur.location, memo: cur.memo, recurrence: null,
       startAt: move(startAt), endAt: move(endAt),
     })
-    await deleteScheduleOccurrence(id, occurrence)
+    await patch('schedules', id, { recurrence: { ...rule, except: [...new Set([...rule.except, occurrence])].sort() } })
+    showUndo(`${toDay.slice(5).replace('-', '/')}로 옮겼어요 (이 날만)`, async () => {
+      await patch('schedules', copy, { deleted: true })
+      await patch('schedules', id, { recurrence: rule })
+    })
     return
   }
-  await patch('schedules', id, { startAt: move(cur.startAt), endAt: move(cur.endAt) })
+  await undoable('schedules', id, `${toDay.slice(5).replace('-', '/')}로 옮겼어요`, { startAt: move(cur.startAt), endAt: move(cur.endAt) })
 }
 
 /** 반복 일정을 from~to 에 걸친 회차들로 펼친다 (반복 없는 일정은 그대로, 기간 밖이면 제외) */
@@ -198,7 +231,7 @@ const PRIORITY_RANK = { HIGH: 0, MEDIUM: 1, LOW: 2 } as const
 /** 기한 가까운 순(없으면 뒤로) → 진행중 우선 → 우선순위 → 최근 지시 */
 export async function listAssignments(): Promise<Assignment[]> {
   // 체크리스트 도입 전에 저장된 항목은 checklist 가 없다
-  return (await alive('assignments')).map((a) => ({ ...a, checklist: a.checklist ?? [] })).sort((a, b) =>
+  return (await alive('assignments')).map((a) => ({ ...a, checklist: a.checklist ?? [], tags: a.tags ?? [] })).sort((a, b) =>
     (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999')
     || (a.dueTime ?? '99').localeCompare(b.dueTime ?? '99')
     || STATUS_RANK[a.status] - STATUS_RANK[b.status]
@@ -206,7 +239,7 @@ export async function listAssignments(): Promise<Assignment[]> {
     || b.assignedDate.localeCompare(a.assignedDate))
 }
 
-export const createAssignment = (input: AssignmentInput) =>
+export const createAssignment = async (input: AssignmentInput): Promise<void> => void await
   create('assignments', { ...input, completedAt: input.status === 'DONE' ? now() : null })
 
 /** 상태가 완료로 바뀌면 완료 시각 기록, 완료에서 벗어나면 지움 */
@@ -220,9 +253,14 @@ export async function updateAssignment(id: string, input: AssignmentInput) {
   await patch('assignments', id, { ...input, ...(await withCompletion(id, input.status)) })
 }
 /** 캘린더에서 업무 기한 옮기기 */
-export const moveAssignmentDue = (id: string, date: string) => patch('assignments', id, { dueDate: date })
+export const moveAssignmentDue = (id: string, date: string) =>
+  undoable('assignments', id, `기한을 ${date.slice(5).replace('-', '/')}로 옮겼어요`, { dueDate: date })
 
 export async function setAssignmentStatus(id: string, status: AssignmentStatus) {
+  if (status === 'DONE') {
+    await undoable('assignments', id, '업무를 완료했어요', { status, ...(await withCompletion(id, status)) })
+    return
+  }
   await patch('assignments', id, { status, ...(await withCompletion(id, status)) })
 }
 export const deleteAssignment = (id: string) => remove('assignments', id)
@@ -250,7 +288,7 @@ export async function listNotes(): Promise<Note[]> {
     Number(b.pinned) - Number(a.pinned) || b.editedAt.localeCompare(a.editedAt))
 }
 
-export const createNote = (input: NoteInput) => create('notes', input)
+export const createNote = async (input: NoteInput): Promise<void> => { await create('notes', input) }
 export const updateNote = (id: string, input: NoteInput) => patch('notes', id, input)
 export const toggleNotePin = async (id: string) => {
   const cur = await getOne<Note>('notes', id)
@@ -392,6 +430,40 @@ export async function loadWeek(anyDay: string): Promise<WeekData> {
   }
 }
 
+// ─── 휴지통 ─────────────────────────────────────────────────
+
+/** 휴지통에서 보여 주는 기간 (그보다 오래된 삭제 항목은 숨김) */
+export const TRASH_DAYS = 30
+
+export interface TrashItem {
+  kind: Kind
+  id: string
+  title: string
+  /** 삭제한 시각 (마지막 수정) */
+  deletedAt: string
+}
+
+const trashTitle = (kind: Kind, x: Record<string, unknown>): string => {
+  if (kind === 'notes') {
+    const t = (x.title as string | null) || ((x.content as string | null) ?? '').split('\n')[0]
+    return t.slice(0, 80) || '(빈 메모)'
+  }
+  return String(x.title ?? '')
+}
+
+export async function listTrash(): Promise<TrashItem[]> {
+  const since = Date.now() - TRASH_DAYS * 86_400_000
+  const out: TrashItem[] = []
+  for (const kind of KINDS) {
+    const all = await getAll<Local<ItemOf<typeof kind>>>(kind)
+    for (const x of all) {
+      if (!x.deleted || time(x.editedAt) < since) continue
+      out.push({ kind, id: x.id, title: trashTitle(kind, x as unknown as Record<string, unknown>), deletedAt: x.editedAt })
+    }
+  }
+  return out.sort((a, b) => b.deletedAt.localeCompare(a.deletedAt))
+}
+
 // ─── 통합 검색 ──────────────────────────────────────────────
 
 export interface SearchResult {
@@ -415,9 +487,9 @@ export async function searchAll(query: string): Promise<SearchResult> {
     listTodos(), listAssignments(), alive('schedules'), listNotes(),
   ])
   return {
-    todos: todos.filter((t) => hit(t.title, t.memo)).slice(0, SEARCH_LIMIT),
+    todos: todos.filter((t) => hit(t.title, t.memo, ...(t.tags ?? []))).slice(0, SEARCH_LIMIT),
     assignments: assignments
-      .filter((a) => hit(a.title, a.requester, a.instructions, a.result, ...a.checklist.map((c) => c.text)))
+      .filter((a) => hit(a.title, a.requester, a.instructions, a.result, ...a.checklist.map((c) => c.text), ...(a.tags ?? [])))
       .slice(0, SEARCH_LIMIT),
     schedules: schedules
       .filter((s) => hit(s.title, s.location, s.memo))
@@ -533,7 +605,7 @@ const hasMeta = (x: Rec) => isStr(x.id) && isStr(x.editedAt) && isStr(x.createdA
 
 /** 종류별 최소 검증 + 정규화 (잘못된 항목은 null → 건너뜀) */
 const NORMALIZE: Record<Kind, (x: Rec) => Rec | null> = {
-  todos: (x) => (hasMeta(x) && isStr(x.title) ? x : null),
+  todos: (x) => (hasMeta(x) && isStr(x.title) ? { ...x, tags: Array.isArray(x.tags) ? x.tags.filter(isStr) : [] } : null),
   schedules: (x) => (hasMeta(x) && isStr(x.title) && isStr(x.startAt) && isStr(x.endAt) ? x : null),
   assignments: (x) => (hasMeta(x) && isStr(x.title) && isStr(x.requester) && isStr(x.assignedDate)
     ? {
@@ -541,6 +613,7 @@ const NORMALIZE: Record<Kind, (x: Rec) => Rec | null> = {
         checklist: Array.isArray(x.checklist)
           ? x.checklist.filter((c: Rec) => c && isStr(c.text)).map((c: Rec) => ({ text: c.text, done: c.done === true }))
           : [],
+        tags: Array.isArray(x.tags) ? x.tags.filter(isStr) : [],
       }
     : null),
   notes: (x) => (hasMeta(x) ? { ...x, tags: Array.isArray(x.tags) ? x.tags.filter(isStr) : [] } : null),

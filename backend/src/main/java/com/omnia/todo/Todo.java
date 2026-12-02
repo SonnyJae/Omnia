@@ -3,6 +3,8 @@ package com.omnia.todo;
 import com.omnia.common.BaseEntity;
 import com.omnia.common.Recurrence;
 import com.omnia.common.RecurrenceConverter;
+import com.omnia.note.Note;
+import com.omnia.note.TagsConverter;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
@@ -12,6 +14,8 @@ import jakarta.persistence.Table;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -29,6 +33,11 @@ public class Todo extends BaseEntity {
 
     /** 드래그로 정한 순서 (작을수록 위). null = 직접 정렬 전 */
     private Double sortOrder;
+
+    /** 태그 (프로젝트 등으로 묶기) */
+    @Convert(converter = TagsConverter.class)
+    @Column(columnDefinition = "TEXT")
+    private List<String> tags = List.of();
 
     private LocalDate dueDate;
 
@@ -84,6 +93,11 @@ public class Todo extends BaseEntity {
     public Recurrence getRecurrence() { return recurrence; }
     public Instant getCompletedAt() { return completedAt; }
     public Double getSortOrder() { return sortOrder; }
+    public List<String> getTags() { return tags; }
+
+    public void setTags(Collection<String> tags) {
+        this.tags = Note.normalize(tags);
+    }
 
     public void setSortOrder(Double sortOrder) {
         this.sortOrder = sortOrder != null && Double.isFinite(sortOrder) ? sortOrder : null;

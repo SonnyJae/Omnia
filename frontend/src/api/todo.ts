@@ -16,6 +16,8 @@ export interface Todo {
   completedAt?: string | null
   /** 드래그로 정한 순서 (작을수록 위). null/undefined = 직접 정렬 전 */
   sortOrder?: number | null
+  /** 태그·프로젝트 (기능 이전 항목은 undefined) */
+  tags?: string[]
   deleted: boolean
   createdAt: string
   /** 사용자가 실제로 수정한 시각 → 충돌 시 마지막 수정 우선 */
@@ -30,4 +32,5 @@ export interface TodoInput {
   priority: Priority
   memo: string | null
   recurrence: Recurrence | null
+  tags?: string[]
 }

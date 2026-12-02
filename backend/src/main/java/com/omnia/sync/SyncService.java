@@ -67,6 +67,7 @@ public class SyncService {
                             in.recurrence());
                     t.setCompletedAt(in.completedAt());
                     t.setSortOrder(in.sortOrder());
+                    t.setTags(in.tags());
                     return true;
                 });
 
@@ -90,6 +91,7 @@ public class SyncService {
                     a.update(in.title().strip(), in.requester().strip(), in.assignedDate(), in.dueDate(), in.dueTime(),
                             in.status(), in.priority(), in.instructions(), in.result(), in.checklist());
                     a.setCompletedAt(in.completedAt());
+                    a.setTags(in.tags());
                     return true;
                 });
 

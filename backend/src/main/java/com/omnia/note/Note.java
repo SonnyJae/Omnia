@@ -47,7 +47,7 @@ public class Note extends BaseEntity {
     }
 
     /** 앞뒤 공백·'#' 제거, 줄바꿈 제거, 빈 값·중복 제거, 길이 제한 */
-    static List<String> normalize(Collection<String> tags) {
+    public static List<String> normalize(Collection<String> tags) {
         if (tags == null) {
             return List.of();
         }

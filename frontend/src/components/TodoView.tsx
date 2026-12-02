@@ -8,6 +8,8 @@ import { useLiveQuery } from '../db/hooks'
 import { createTodo, deleteTodo, listTodos, reorderTodos, toggleTodo, updateTodo } from '../db/store'
 import TodoForm from './TodoForm'
 import TodoItem from './TodoItem'
+import { countTags } from '../lib/tags'
+import { TagFilter } from './TagInput'
 
 interface Props {
   run: (fn: () => Promise<void>) => Promise<void>
@@ -38,9 +40,16 @@ export default function TodoView({ run }: Props) {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
 
+  const [tag, setTag] = useState<string | null>(null)
+  const tagCounts = countTags(todos ?? [])
+  const allTags = tagCounts.map(([t]) => t)
+  const visible = (todos ?? []).filter((t) => !tag || t.tags?.includes(tag))
+
   const remaining = todos?.filter((t) => !t.done).length ?? 0
-  const openTodos = todos?.filter((t) => !t.done) ?? []
-  const doneTodos = todos?.filter((t) => t.done) ?? []
+  const openTodos = visible.filter((t) => !t.done)
+  const doneTodos = visible.filter((t) => t.done)
+  // 태그로 걸러 보는 중에는 일부만 보여서 순서를 매기면 전체 순서가 꼬인다 → 끌기 끔
+  const sortable = !tag
   const order = pending && pending.base === todos ? pending.ids : openTodos.map((t) => t.id)
   const byId = new Map(openTodos.map((t) => [t.id, t]))
   const ordered = order.map((id) => byId.get(id)).filter((t) => t !== undefined)
@@ -56,23 +65,28 @@ export default function TodoView({ run }: Props) {
     onToggle: () => run(() => toggleTodo(id)),
     onSave: (input: Parameters<typeof updateTodo>[1]) => run(() => updateTodo(id, input)),
     onDelete: () => run(() => deleteTodo(id)),
+    onTag: setTag,
+    allTags,
   })
 
   return (
     <>
-      <p className="muted section-meta">남은 할 일 {remaining}개{remaining > 1 ? ' · ⠿ 를 끌어 순서를 바꿀 수 있어요' : ''}</p>
+      <p className="muted section-meta">남은 할 일 {remaining}개{remaining > 1 && sortable ? ' · ⠿ 를 끌어 순서를 바꿀 수 있어요' : ''}</p>
 
-      <TodoForm onSubmit={(input) => run(() => createTodo(input))} />
+      <TodoForm key={tag ?? ''} allTags={allTags} defaultTags={tag ? [tag] : []} onSubmit={(input) => run(() => createTodo(input))} />
+      <TagFilter counts={tagCounts} value={tag} onChange={setTag} />
 
       {todos === undefined ? (
         <p className="muted">불러오는 중…</p>
-      ) : todos.length === 0 ? (
-        <p className="muted empty">할 일이 없어요. 위에서 추가해보세요.</p>
+      ) : visible.length === 0 ? (
+        <p className="muted empty">{todos.length === 0 ? '할 일이 없어요. 위에서 추가해보세요.' : `#${tag} 할 일이 없어요.`}</p>
       ) : (
         <ul className="todo-list">
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
             <SortableContext items={order} strategy={verticalListSortingStrategy}>
-              {ordered.map((todo) => <SortableTodoItem key={todo.id} todo={todo} {...itemProps(todo.id)} />)}
+              {ordered.map((todo) => (sortable
+                ? <SortableTodoItem key={todo.id} todo={todo} {...itemProps(todo.id)} />
+                : <TodoItem key={todo.id} todo={todo} {...itemProps(todo.id)} />))}
             </SortableContext>
           </DndContext>
           {doneTodos.map((todo) => <TodoItem key={todo.id} todo={todo} {...itemProps(todo.id)} />)}

@@ -1,6 +1,8 @@
 package com.omnia.assignment;
 
 import com.omnia.common.BaseEntity;
+import com.omnia.note.Note;
+import com.omnia.note.TagsConverter;
 import com.omnia.todo.Priority;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
@@ -12,6 +14,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -42,6 +45,11 @@ public class Assignment extends BaseEntity {
 
     /** 완료한 시각 (완료가 아니면 null) — 주간 리뷰용, 기기에서 정한다 */
     private Instant completedAt;
+
+    /** 태그 (프로젝트 등으로 묶기) */
+    @Convert(converter = TagsConverter.class)
+    @Column(columnDefinition = "TEXT")
+    private List<String> tags = List.of();
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
@@ -113,6 +121,11 @@ public class Assignment extends BaseEntity {
     public String getInstructions() { return instructions; }
     public String getResult() { return result; }
     public Instant getCompletedAt() { return completedAt; }
+    public List<String> getTags() { return tags; }
+
+    public void setTags(Collection<String> tags) {
+        this.tags = Note.normalize(tags);
+    }
 
     public void setCompletedAt(Instant completedAt) {
         this.completedAt = status == AssignmentStatus.DONE ? completedAt : null;

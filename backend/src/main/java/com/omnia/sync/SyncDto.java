@@ -69,6 +69,7 @@ public final class SyncDto {
             Recurrence recurrence,
             Instant completedAt,
             Double sortOrder,
+            List<String> tags,
             Boolean deleted,
             Instant createdAt,
             @NotNull Instant editedAt,
@@ -76,7 +77,7 @@ public final class SyncDto {
     ) implements Item {
         public static TodoItem from(Todo t) {
             return new TodoItem(t.getId(), t.getTitle(), t.isDone(), t.getDueDate(), t.getPriority(), t.getMemo(),
-                    t.getRecurrence(), t.getCompletedAt(), t.getSortOrder(),
+                    t.getRecurrence(), t.getCompletedAt(), t.getSortOrder(), t.getTags(),
                     t.isDeleted(), t.getCreatedAt(), t.getEditedAt(), t.getUpdatedAt());
         }
     }
@@ -114,6 +115,7 @@ public final class SyncDto {
             String result,
             List<ChecklistItem> checklist,
             Instant completedAt,
+            List<String> tags,
             Boolean deleted,
             Instant createdAt,
             @NotNull Instant editedAt,
@@ -122,7 +124,7 @@ public final class SyncDto {
         public static AssignmentItem from(Assignment a) {
             return new AssignmentItem(a.getId(), a.getTitle(), a.getRequester(), a.getAssignedDate(), a.getDueDate(),
                     a.getDueTime(), a.getStatus(), a.getPriority(), a.getInstructions(), a.getResult(), a.getChecklist(),
-                    a.getCompletedAt(),
+                    a.getCompletedAt(), a.getTags(),
                     a.isDeleted(), a.getCreatedAt(), a.getEditedAt(), a.getUpdatedAt());
         }
     }

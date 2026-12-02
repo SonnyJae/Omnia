@@ -3,29 +3,36 @@ import type { Priority, TodoInput } from '../api/todo'
 import { today } from '../lib/date'
 import DateInput from './DateInput'
 import RecurrenceEditor from './RecurrenceEditor'
+import TagInput from './TagInput'
 
 interface Props {
   initial?: TodoInput
   submitLabel?: string
   onSubmit: (input: TodoInput) => Promise<void> | void
   onCancel?: () => void
+  /** 태그 자동완성 */
+  allTags?: string[]
+  /** 새 할 일의 기본 태그 (태그로 걸러 보는 중이면 그 태그) */
+  defaultTags?: string[]
 }
 
-const empty: TodoInput = { title: '', dueDate: null, priority: 'MEDIUM', memo: null, recurrence: null }
+const emptyTodo = (tags: string[] = []): TodoInput => ({ title: '', dueDate: null, priority: 'MEDIUM', memo: null, recurrence: null, tags })
 
-export default function TodoForm({ initial = empty, submitLabel = '추가', onSubmit, onCancel }: Props) {
-  const [form, setForm] = useState<TodoInput>(initial)
-  const [showMemo, setShowMemo] = useState(Boolean(initial.memo))
-  const [showRepeat, setShowRepeat] = useState(Boolean(initial.recurrence))
+export default function TodoForm({ initial, submitLabel = '추가', onSubmit, onCancel, allTags = [], defaultTags = [] }: Props) {
+  const [form, setForm] = useState<TodoInput>(() => initial ?? emptyTodo(defaultTags))
+  const [showMemo, setShowMemo] = useState(Boolean(initial?.memo))
+  const [showRepeat, setShowRepeat] = useState(Boolean(initial?.recurrence))
+  const [showTags, setShowTags] = useState(Boolean(initial?.tags?.length))
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     if (!form.title.trim()) return
     await onSubmit({ ...form, title: form.title.trim(), memo: form.memo?.trim() || null })
     if (!onCancel) {
-      setForm(empty)
+      setForm(emptyTodo(defaultTags))
       setShowMemo(false)
       setShowRepeat(false)
+      setShowTags(false)
     }
   }
 
@@ -56,6 +63,9 @@ export default function TodoForm({ initial = empty, submitLabel = '추가', onSu
         <button type="button" className={`ghost ${form.recurrence ? 'on' : ''}`} onClick={() => setShowRepeat((v) => !v)}>
           {form.recurrence ? '🔁 반복' : '반복'}
         </button>
+        <button type="button" className={`ghost ${form.tags?.length ? 'on' : ''}`} onClick={() => setShowTags((v) => !v)}>
+          {form.tags?.length ? `#태그 ${form.tags.length}` : '태그'}
+        </button>
         <button type="button" className="ghost" onClick={() => setShowMemo((v) => !v)}>
           {showMemo ? '메모 닫기' : '메모'}
         </button>
@@ -77,6 +87,7 @@ export default function TodoForm({ initial = empty, submitLabel = '추가', onSu
           onChange={(recurrence) => setForm({ ...form, recurrence, dueDate: recurrence && !form.dueDate ? today() : form.dueDate })}
         />
       )}
+      {showTags && <TagInput tags={form.tags ?? []} allTags={allTags} onChange={(tags) => setForm({ ...form, tags })} />}
       {showMemo && (
         <textarea
           placeholder="메모 (마크다운 가능)"

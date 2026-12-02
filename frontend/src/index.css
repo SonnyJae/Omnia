@@ -142,6 +142,22 @@ button.danger { color: var(--danger); }
     color: var(--muted); font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
 }
+/* 항목 안 태그 */
+.item-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+button.tag { border: none; cursor: pointer; font: inherit; font-size: 0.78rem; }
+/* 실행 취소 안내 */
+.undo-toast {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: 24px; z-index: 50;
+  display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px);
+  background: #2b2b2b; color: #fff; border-radius: 10px; padding: 10px 12px 10px 16px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.25); font-size: 0.92rem; animation: undo-in 0.18s ease-out;
+}
+.undo-message { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.undo-action { background: none; border: none; color: #8fd1b4; font-weight: 700; padding: 4px 6px; cursor: pointer; white-space: nowrap; }
+.undo-close { background: none; border: none; color: inherit; opacity: 0.6; padding: 4px; cursor: pointer; }
+@keyframes undo-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (prefers-reduced-motion: reduce) { .undo-toast { animation: none; } }
+@media (max-width: 520px) { .undo-toast { bottom: 76px; } }
 /* 알림 설정 */
 .notify-list { border: none; padding: 0; margin: 8px 0; display: flex; flex-direction: column; gap: 10px; }
 .notify-list:disabled { opacity: 0.5; }
