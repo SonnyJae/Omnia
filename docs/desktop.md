@@ -66,6 +66,13 @@ npm run dist         # 프론트 빌드 → 앱 패키징
 - **로그인할 때 자동 실행**(설정 또는 트레이 메뉴)을 켜면 Windows 를 켤 때 창 없이 트레이로 시작한다.
 - 알림을 누르면 창이 뜨고 해당 화면(오늘 / 일정 / 업무)으로 이동한다.
 
+## 자동 백업
+
+- ⚙ 설정 → **자동 백업**: 주기(끔 / 매일 / 3일마다 / 매주, 기본 매일), 보관 개수(기본 14개), 저장 폴더(기본 `문서Omnia 백업`).
+- 앱이 켜져 있는 동안(트레이 포함) 주기가 되면 `omnia-backup-YYYYMMDD-HHmmss.json` 을 저장하고, 오래된 백업은 보관 개수만큼만 남긴다. 지난 백업 뒤로 바뀐 게 없으면 건너뛴다.
+- 되돌리기: 설정 → 백업 · 데이터 옮기기 → **JSON 불러오기** 로 백업 파일 선택 (같은 항목은 나중에 수정된 쪽이 남음).
+- 폐쇄망 PC 는 백업 폴더를 USB·공유 폴더로 바꿔 두면 PC 고장에도 대비할 수 있다.
+
 ## 데이터는 어디에 저장되나
 
 - `%APPDATA%\Omnia` (앱 전용 저장소). 설치형·포터블 모두 같은 위치를 쓴다.
@@ -82,4 +89,4 @@ npm run dist         # 프론트 빌드 → 앱 패키징
 - `main.cjs`: 빌드된 프론트(`app/`)를 `app://omnia` 주소로 띄운다. 외부 링크는 기본 브라우저로 연다. 한 번에 하나만 실행.
 - `preload.cjs`: 웹 화면에 `window.omniaDesktop.saveFile()`(저장 대화상자)만 노출.
 - 서버는 `app://omnia` 의 요청을 CORS 로 허용한다(`omnia.cors.allowed-origins`, 모바일 주소도 함께 허용 — docs/mobile.md).
-- 자동 점검: `OMNIA_SMOKE_TEST=1 [OMNIA_SMOKE_SERVER=https://…] npx electron .` → 화면·저장소·서버 연결 결과를 출력하고 종료.
+- 자동 점검: `OMNIA_SMOKE_TEST=1 [OMNIA_SMOKE_SERVER=https://…] [OMNIA_SMOKE_BACKUP_DIR=임시폴더] npx electron . [--user-data-dir=임시폴더]` (설치한 Omnia 가 켜져 있으면 한 번만 실행 규칙 때문에 바로 꺼지므로 `--user-data-dir` 로 따로 띄운다) → 화면·저장소·서버 연결 결과를 출력하고 종료.

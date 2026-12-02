@@ -16,4 +16,9 @@ contextBridge.exposeInMainWorld('omniaDesktop', {
   /** 로그인할 때 자동 실행 (트레이로 시작) */
   getAutoLaunch: () => ipcRenderer.invoke('omnia:auto-launch:get'),
   setAutoLaunch: (on) => ipcRenderer.invoke('omnia:auto-launch:set', on),
+  /** 자동 백업 */
+  writeBackup: (p) => ipcRenderer.invoke('omnia:backup:write', p),
+  defaultBackupFolder: () => ipcRenderer.invoke('omnia:backup:default-folder'),
+  chooseFolder: (current) => ipcRenderer.invoke('omnia:backup:choose-folder', current),
+  openFolder: (folder) => ipcRenderer.invoke('omnia:backup:open-folder', folder),
 })

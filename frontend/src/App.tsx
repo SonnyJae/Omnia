@@ -12,6 +12,7 @@ import TrashView from './components/TrashView'
 import UndoToast from './components/UndoToast'
 import { useTheme } from './db/hooks'
 import { startSync } from './db/sync'
+import { startAutoBackup } from './lib/autoBackup'
 import { startNotifier } from './lib/notifier'
 import { desktop } from './lib/platform'
 import type { NavTarget, Tab } from './lib/nav'
@@ -40,6 +41,8 @@ export default function App() {
   const tab = nav.tab
 
   useEffect(() => startSync(), [])
+  // 데스크톱: 정한 주기마다 자동 백업
+  useEffect(() => startAutoBackup(), [])
 
   /** 공통 에러 처리 */
   const run = useCallback(async (fn: () => Promise<void>) => {

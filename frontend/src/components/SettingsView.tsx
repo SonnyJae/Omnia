@@ -3,11 +3,12 @@ import { useSyncState, useTheme } from '../db/hooks'
 import { setTheme, type ThemePref } from '../lib/theme'
 import { syncLabel, syncNow, testServer, updateSyncConfig } from '../db/sync'
 import { exportToFile, importFromFile, importMessage } from '../lib/backup'
-import { isNative, isStandalone } from '../lib/platform'
+import { isDesktop, isNative, isStandalone } from '../lib/platform'
 import { canSync } from '../lib/syncConfig'
 import type { Go } from '../lib/nav'
 import { useLiveQuery } from '../db/hooks'
 import { TRASH_DAYS, listTrash } from '../db/store'
+import AutoBackupCard from './AutoBackupCard'
 import NotifySettingsCard from './NotifySettingsCard'
 
 // 안드로이드 파일 선택기는 .json 을 다른 형식으로 인식해 회색 처리하는 경우가 있어 앱에서는 거르지 않음
@@ -173,6 +174,8 @@ export default function SettingsView({ run, go }: Props) {
           </div>
         )}
       </section>
+
+      {isDesktop && <AutoBackupCard run={run} />}
 
       <section className="card">
         <h2>휴지통</h2>

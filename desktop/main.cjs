@@ -189,6 +189,48 @@ ipcMain.on('omnia:notify', (_event, p) => {
 ipcMain.handle('omnia:auto-launch:get', () => getAutoLaunch())
 ipcMain.handle('omnia:auto-launch:set', (_event, on) => setAutoLaunch(on))
 
+// ─── 자동 백업 ─────────────────────────────────────────────
+
+/** 이 앱이 만든 백업 파일만 정리 대상 (다른 파일은 절대 지우지 않음) */
+const BACKUP_FILE = /^omnia-backup-\d{8}-\d{6}\.json$/
+const defaultBackupFolder = () => path.join(app.getPath('documents'), 'Omnia 백업')
+const backupFolder = (folder) => (typeof folder === 'string' && folder.trim() && path.isAbsolute(folder.trim()) ? folder.trim() : defaultBackupFolder())
+
+function backupName() {
+  const d = new Date()
+  const p = (n) => String(n).padStart(2, '0')
+  return `omnia-backup-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.json`
+}
+
+ipcMain.handle('omnia:backup:write', async (_event, p) => {
+  if (!p || typeof p.content !== 'string') throw new Error('잘못된 요청')
+  const dir = backupFolder(p.folder)
+  const keep = Math.max(1, Math.min(365, Math.round(Number(p.keep) || 14)))
+  await fs.mkdir(dir, { recursive: true })
+  const file = path.join(dir, backupName())
+  // 쓰다가 꺼져도 깨진 백업이 남지 않게: 임시 파일에 쓴 뒤 이름 바꾸기
+  await fs.writeFile(file + '.tmp', p.content, 'utf8')
+  await fs.rename(file + '.tmp', file)
+  const old = (await fs.readdir(dir)).filter((n) => BACKUP_FILE.test(n)).sort().reverse().slice(keep)
+  await Promise.all(old.map((n) => fs.unlink(path.join(dir, n)).catch(() => {})))
+  return file
+})
+ipcMain.handle('omnia:backup:default-folder', () => defaultBackupFolder())
+ipcMain.handle('omnia:backup:choose-folder', async (_event, current) => {
+  const result = await dialog.showOpenDialog(win ?? undefined, {
+    title: '자동 백업 폴더 선택',
+    defaultPath: backupFolder(current),
+    properties: ['openDirectory', 'createDirectory'],
+  })
+  return result.canceled || !result.filePaths[0] ? null : result.filePaths[0]
+})
+ipcMain.handle('omnia:backup:open-folder', async (_event, folder) => {
+  const dir = backupFolder(folder)
+  await fs.mkdir(dir, { recursive: true })
+  const err = await shell.openPath(dir)
+  if (err) throw new Error(err)
+})
+
 // 웹 화면 → 저장 대화상자로 JSON 저장
 ipcMain.handle('omnia:save-file', async (_event, { defaultName, content }) => {
   if (typeof defaultName !== 'string' || typeof content !== 'string') throw new Error('잘못된 요청')
@@ -268,6 +310,14 @@ function runSmokeTest(w) {
       await clickTheme()
       result.theme.afterSecondClick = await readTheme()
       await w.webContents.executeJavaScript(`localStorage.removeItem('omnia.theme')`) // 점검 흔적 정리
+
+      // 자동 백업: OMNIA_SMOKE_BACKUP_DIR 에 3번 쓰고 keep=2 로 오래된 것이 지워지는지
+      const backupDir = process.env.OMNIA_SMOKE_BACKUP_DIR
+      if (backupDir) {
+        await w.webContents.executeJavaScript(`(async () => { for (let i = 0; i < 3; i++) { await window.omniaDesktop.writeBackup({ content: '{"n":' + i + '}', folder: ${JSON.stringify(backupDir)}, keep: 2 }); await new Promise(r => setTimeout(r, 1100)) } })()`)
+        const files = (await fs.readdir(backupDir)).sort()
+        result.backup = { files, last: files.length ? await fs.readFile(path.join(backupDir, files.at(-1)), 'utf8') : null }
+      }
 
       console.log('SMOKE_RESULT ' + JSON.stringify(result))
       app.exit(result.header && result.desktopBridge ? 0 : 1)

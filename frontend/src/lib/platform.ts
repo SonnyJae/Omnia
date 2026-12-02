@@ -10,6 +10,14 @@ interface OmniaDesktop {
   /** 로그인할 때 자동 실행 (트레이로 숨긴 채 시작) */
   getAutoLaunch?(): Promise<boolean>
   setAutoLaunch?(on: boolean): Promise<boolean>
+  /** 자동 백업: 폴더(빈 값 = 기본 폴더)에 백업 파일을 쓰고 최근 keep 개만 남김 → 저장 경로 */
+  writeBackup?(p: { content: string; folder: string; keep: number }): Promise<string>
+  /** 기본 백업 폴더 경로 (문서\Omnia 백업) */
+  defaultBackupFolder?(): Promise<string>
+  /** 폴더 선택 대화상자 → 경로, 취소하면 null */
+  chooseFolder?(current: string): Promise<string | null>
+  /** 탐색기로 폴더 열기 */
+  openFolder?(folder: string): Promise<void>
 }
 
 declare global {
