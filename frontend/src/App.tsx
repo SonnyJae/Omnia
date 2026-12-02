@@ -27,9 +27,6 @@ const TABS: { key: Tab; label: string }[] = [
   { key: 'note', label: '메모' },
 ]
 
-/** 넓은 화면을 쓰는 탭 */
-const WIDE: Tab[] = ['schedule', 'note']
-
 const FLASH_MS = 1600
 const FIND_RETRY_FRAMES = 30
 
@@ -90,7 +87,7 @@ export default function App() {
   const viewKey = `${tab}-${nav.seq}`
 
   return (
-    <div className={`app ${WIDE.includes(tab) ? 'wide' : ''}`}>
+    <div className="app">
       <header className="app-header">
         <h1 onClick={() => go({ tab: 'today' })} className="brand">Omnia</h1>
         <SyncBadge onClick={() => go({ tab: 'settings' })} />
@@ -109,6 +106,15 @@ export default function App() {
           title={theme.dark ? '라이트 모드로' : '다크 모드로'}
         >
           {theme.dark ? '☀️' : '🌙'}
+          <span className="side-label">{theme.dark ? '라이트 모드' : '다크 모드'}</span>
+        </button>
+        <button
+          className={`ghost icon-btn desk-only ${tab === 'review' ? 'active' : ''}`}
+          onClick={() => go({ tab: 'review' })}
+          aria-label="주간 리뷰"
+          title="주간 리뷰"
+        >
+          📋<span className="side-label">주간 리뷰</span>
         </button>
         <button
           className={`ghost icon-btn ${tab === 'search' ? 'active' : ''}`}
@@ -116,7 +122,7 @@ export default function App() {
           aria-label="검색"
           title="검색"
         >
-          🔍
+          🔍<span className="side-label">검색</span>
         </button>
         <button
           className={`ghost icon-btn ${tab === 'settings' ? 'active' : ''}`}
@@ -124,9 +130,11 @@ export default function App() {
           aria-label="설정"
           title="설정"
         >
-          ⚙
+          ⚙<span className="side-label">설정</span>
         </button>
       </header>
+
+      <main className="app-main">
 
       {error && <p className="error">{error}</p>}
 
@@ -139,6 +147,8 @@ export default function App() {
       {tab === 'search' && <SearchView go={go} query={searchQuery} onQuery={setSearchQuery} />}
       {tab === 'settings' && <SettingsView run={run} go={go} />}
       {tab === 'trash' && <TrashView key={viewKey} run={run} go={go} />}
+
+      </main>
 
       <UndoToast run={run} />
     </div>

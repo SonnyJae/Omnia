@@ -177,6 +177,8 @@ export default function TodayView({ run, go }: Props) {
 
       {nothingToday && <p className="muted empty">오늘은 일정도 할 일도 없어요 🎉</p>}
 
+      <div className="today-grid">
+      <div className="today-col">
       <Section title="⚠ 기한 지남" count={overdueCount} tone="danger">
         {data.overdueAssignments.map(assignmentRow)}
         {data.overdueTodos.map(todoRow)}
@@ -194,18 +196,24 @@ export default function TodayView({ run, go }: Props) {
         ))}
       </Section>
 
-      <Section title="⏰ 오늘 기한 업무" count={data.dueAssignments.length}>
-        {data.dueAssignments.map(assignmentRow)}
-      </Section>
+      </div>
 
+      <div className="today-col">
       <Section title="✅ 오늘 할 일" count={todayTodos.length}>
         {todayTodos.map(todoRow)}
+      </Section>
+
+      <Section title="⏰ 오늘 기한 업무" count={data.dueAssignments.length}>
+        {data.dueAssignments.map(assignmentRow)}
       </Section>
 
       <Section title="▶ 진행 중인 업무" count={data.inProgress.length}>
         {data.inProgress.map(assignmentRow)}
       </Section>
 
+      </div>
+
+      <div className="today-col">
       {upcomingDays.length > 0 && (
         <section className="today-section">
           <h3 className="panel-sub">🗓 다가오는 7일</h3>
@@ -240,6 +248,8 @@ export default function TodayView({ run, go }: Props) {
           </div>
         </section>
       )}
+      </div>
+      </div>
     </div>
   )
 }

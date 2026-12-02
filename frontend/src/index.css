@@ -142,6 +142,54 @@ button.danger { color: var(--danger); }
     color: var(--muted); font-size: 0.92rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
 }
+/* ─── 반응형 뼈대 ───────────────────────────────────────────
+   ~520px 휴대폰(아래 탭 바) · 521~1023px 위쪽 탭 + 폭 꽉 채움 · 1024px~ 왼쪽 세로 메뉴 + 전체 폭 */
+.side-label, .desk-only { display: none; }
+@media (min-width: 521px) {
+  .app { max-width: none; padding-left: calc(24px + var(--safe-left)); padding-right: calc(24px + var(--safe-right)); }
+}
+@media (min-width: 1024px) {
+  .app {
+    display: grid; grid-template-columns: 224px minmax(0, 1fr); min-height: 100vh;
+    padding: 0; margin: 0; max-width: none;
+  }
+  .app-header {
+    position: sticky; top: 0; height: 100vh; box-sizing: border-box; overflow-y: auto;
+    flex-direction: column; align-items: stretch; justify-content: flex-start; flex-wrap: nowrap; gap: 2px;
+    margin: 0; padding: calc(24px + var(--safe-top)) 14px 20px;
+    background: var(--surface); border-right: 1px solid var(--border);
+  }
+  .app-header h1 { order: 0; padding: 0 10px 14px; }
+  .app-header .tabs {
+    order: 1; flex-direction: column; gap: 2px; padding: 0 0 12px; margin-bottom: 10px;
+    border: none; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent;
+  }
+  .app-header .tab { text-align: left; padding: 10px 12px; border-radius: 10px; font-size: 0.98rem; color: var(--text); }
+  .app-header .tab:not(.active):hover { background: var(--bg); }
+  .app-header .tab.active { color: var(--on-accent); font-weight: 600; }
+  .app-header .spacer { display: none; }
+  .app-header .icon-btn {
+    order: 2; display: flex; align-items: center; gap: 10px; width: 100%;
+    border: none; background: transparent; text-align: left; padding: 8px 12px; border-radius: 10px; font-size: 0.95rem;
+  }
+  .app-header .icon-btn:hover { background: var(--bg); }
+  .app-header .icon-btn.active { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
+  .side-label { display: inline; font-size: 0.92rem; color: var(--text); }
+  .app-header .sync-badge { order: 9; margin-top: auto; align-self: flex-start; }
+  .app-main { min-width: 0; padding: calc(28px + var(--safe-top)) 36px 56px; }
+}
+
+/* ─── 2단계: 오늘 대시보드 (카드 2~3열) ─── */
+@media (min-width: 700px) {
+  .today-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; margin-top: 12px; }
+  .today-col { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 4px 16px 16px; min-width: 0; }
+  .today-col:empty { display: none; }
+  .today-col .todo-item { background: var(--bg); }
+}
+@media (min-width: 1280px) {
+  .today-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
 /* 캘린더 머리글 글자는 한 줄로 */
 .cal-header strong, .cal-header button, .segmented button { white-space: nowrap; }
 .segmented.small { flex-wrap: nowrap; }
@@ -519,7 +567,7 @@ button:disabled { opacity: 0.5; cursor: default; }
   font-size: 0.78rem;
 }
 .tag button { background: none; border: none; padding: 0 0 0 2px; min-height: 0; color: inherit; font-size: 0.95rem; line-height: 1; }
-.note-foot { display: flex; align-items: center; gap: 4px; }
+.note-foot { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; row-gap: 6px; }
 .tag-input {
   display: flex;
   flex-wrap: wrap;
