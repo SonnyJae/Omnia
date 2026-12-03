@@ -1,4 +1,4 @@
-package com.omnia.photo;
+package com.omnia.attachment;
 
 import com.omnia.common.CurrentUser;
 import org.springframework.http.CacheControl;
@@ -17,14 +17,14 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-/** 메모 사진 동기화: 기기가 메모에 쓰인 사진 id 를 보내 없는 것만 올리고, 기기에 없는 것은 받아 간다 */
+/** 메모 파일 동기화: 기기가 메모에 쓰인 파일 id 를 보내 없는 것만 올리고, 기기에 없는 것은 받아 간다 */
 @RestController
-@RequestMapping("/api/photos")
-public class PhotoController {
+@RequestMapping("/api/attachments")
+public class AttachmentController {
 
-    private final PhotoService service;
+    private final AttachmentService service;
 
-    public PhotoController(PhotoService service) {
+    public AttachmentController(AttachmentService service) {
         this.service = service;
     }
 
@@ -33,16 +33,18 @@ public class PhotoController {
         return service.missing(CurrentUser.ID, ids);
     }
 
-    @PutMapping(path = "/{id}", consumes = MediaType.IMAGE_JPEG_VALUE)
+    @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_OCTET_STREAM_VALUE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void save(@PathVariable UUID id, @RequestBody byte[] data) {
-        service.save(CurrentUser.ID, id, data);
+    public void save(@PathVariable UUID id, @RequestBody(required = false) byte[] data) {
+        service.save(CurrentUser.ID, id, data == null ? new byte[0] : data); // 빈 파일도 그대로
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<byte[]> get(@PathVariable UUID id) {
         return ResponseEntity.ok()
-                .contentType(MediaType.IMAGE_JPEG)
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                // 올린 파일이 웹 페이지로 열리지 않게
+                .header("Content-Disposition", "attachment")
                 .header("X-Content-Type-Options", "nosniff")
                 .cacheControl(CacheControl.noStore())
                 .body(service.get(CurrentUser.ID, id));

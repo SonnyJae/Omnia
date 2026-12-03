@@ -40,6 +40,7 @@ export default function NoteForm({ initial, allTags, defaultTags = [], submitLab
   const [showTitle, setShowTitle] = useState(Boolean(form.title))
   const [showTags, setShowTags] = useState(form.tags.length > 0)
   const [showLinks, setShowLinks] = useState(Boolean(form.links?.length))
+  const [busy, setBusy] = useState(false)
   const submitOnce = useSubmitOnce()
   useUnsaved(Boolean(onCancel) && JSON.stringify(form) !== JSON.stringify(start))
 
@@ -54,7 +55,7 @@ export default function NoteForm({ initial, allTags, defaultTags = [], submitLab
     e.preventDefault()
     const title = form.title?.trim() || null
     const content = form.content?.trim() || null
-    if (!title && !content) return
+    if (busy || (!title && !content)) return
     await submitOnce(async () => {
       await onSubmit({ ...form, title, content })
       if (onCancel) return
@@ -82,7 +83,8 @@ export default function NoteForm({ initial, allTags, defaultTags = [], submitLab
         value={form.content ?? ''}
         onChange={(content) => set({ content })}
         placeholder="메모를 적어 보세요"
-        allowPhotos
+        allowFiles
+        onBusy={setBusy}
         rows={onCancel ? 8 : 3}
         autoFocus={Boolean(onCancel)}
       />
@@ -116,7 +118,7 @@ export default function NoteForm({ initial, allTags, defaultTags = [], submitLab
         </button>
         <span className="spacer" />
         {onCancel && <button type="button" className="ghost" onClick={onCancel}>취소</button>}
-        <button type="submit" className="primary">{submitLabel}</button>
+        <button type="submit" className="primary" disabled={busy}>{submitLabel}</button>
       </div>
     </form>
   )

@@ -63,7 +63,8 @@ export default function SettingsView({ run, go }: Props) {
     if (savedPath === null) return // 저장 취소
     const live = (xs: { deleted: boolean }[]) => xs.filter((x) => !x.deleted).length
     const counts = `할 일 ${live(data.todos)}개, 일정 ${live(data.schedules)}개, 업무 ${live(data.assignments)}개, 메모 ${live(data.notes)}개`
-    setMessage(savedPath ? `저장했어요 (${counts}): ${savedPath}` : `내보냈어요: ${counts}`)
+    const skipped = data.photos ? '' : ' — 메모에 넣은 파일은 모두 합쳐 100MB가 넘어 빠졌어요. 메모에서 따로 저장해 주세요.'
+    setMessage((savedPath ? `저장했어요 (${counts}): ${savedPath}` : `내보냈어요: ${counts}`) + skipped)
   })
 
   const handleImport = (e: ChangeEvent<HTMLInputElement>) => {

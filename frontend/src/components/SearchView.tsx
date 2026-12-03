@@ -3,7 +3,7 @@ import { STATUS_LABEL } from '../api/assignment'
 import { scheduleDay, searchAll, type SearchResult } from '../db/store'
 import { formatDayTitle, timePart } from '../lib/date'
 import type { Go } from '../lib/nav'
-import { plainNote } from '../lib/photoText'
+import { plainNote } from '../lib/fileText'
 
 interface Props {
   go: Go

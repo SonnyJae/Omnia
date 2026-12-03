@@ -349,6 +349,46 @@ function backupName() {
   return `omnia-backup-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.json`
 }
 
+/** 메모 첨부 파일: 백업 폴더 안에 '<id>_<이름>' 으로 한 번만 복사 (탐색기에서도 열 수 있음) */
+const FILES_DIR = '첨부 파일'
+const ATTACHMENT = /^([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})_/
+const readAttachments = (dir) => fs.readdir(path.join(dir, FILES_DIR)).then((names) => names.filter((n) => ATTACHMENT.test(n) && !n.endsWith('.tmp')), () => [])
+
+/** 남아 있는 어느 백업에도 없는 첨부 파일 정리 */
+async function cleanAttachments(dir) {
+  const names = await readAttachments(dir)
+  if (!names.length) return
+  const unused = new Map(names.map((n) => [n, ATTACHMENT.exec(n)[1]]))
+  for (const f of (await fs.readdir(dir)).filter((n) => /\.json$/i.test(n))) {
+    const text = await fs.readFile(path.join(dir, f), 'utf8')
+    for (const [n, id] of unused) if (text.includes(id)) unused.delete(n)
+    if (!unused.size) return
+  }
+  for (const n of unused.keys()) await fs.unlink(path.join(dir, FILES_DIR, n))
+}
+
+ipcMain.handle('omnia:backup:missing-files', async (_event, folder, ids) => {
+  const have = new Set((await readAttachments(backupFolder(folder))).map((n) => ATTACHMENT.exec(n)[1]))
+  return ids.filter((id) => !have.has(id))
+})
+ipcMain.handle('omnia:backup:write-file', async (_event, { folder, id, name, data }) => {
+  // 윈도우 파일 이름에 못 쓰는 글자 바꾸기. 길면 확장자를 살리고 줄인다
+  const safe = String(name).replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/[. ]+$/, '')
+  const ext = path.extname(safe).slice(0, 12)
+  const file = `${id}_${path.basename(safe, ext).slice(0, 80)}${ext}`
+  if (!ATTACHMENT.test(file)) throw new Error('잘못된 요청')
+  const dir = path.join(backupFolder(folder), FILES_DIR)
+  await fs.mkdir(dir, { recursive: true })
+  await fs.writeFile(path.join(dir, file + '.tmp'), Buffer.from(data))
+  await fs.rename(path.join(dir, file + '.tmp'), path.join(dir, file))
+})
+ipcMain.handle('omnia:backup:read-file', async (_event, json, id) => {
+  if (typeof json !== 'string' || !path.isAbsolute(json)) return null
+  const dir = path.dirname(json)
+  const name = (await readAttachments(dir)).find((n) => ATTACHMENT.exec(n)[1] === id)
+  return name ? fs.readFile(path.join(dir, FILES_DIR, name)) : null
+})
+
 ipcMain.handle('omnia:backup:write', async (_event, p) => {
   if (!p || typeof p.content !== 'string') throw new Error('잘못된 요청')
   const dir = backupFolder(p.folder)
@@ -360,6 +400,7 @@ ipcMain.handle('omnia:backup:write', async (_event, p) => {
   await fs.rename(file + '.tmp', file)
   const old = (await fs.readdir(dir)).filter((n) => BACKUP_FILE.test(n)).sort().reverse().slice(keep)
   await Promise.all(old.map((n) => fs.unlink(path.join(dir, n)).catch(() => {})))
+  await cleanAttachments(dir).catch((e) => console.warn('첨부 파일 정리 실패', e))
   return file
 })
 ipcMain.handle('omnia:backup:default-folder', () => defaultBackupFolder())

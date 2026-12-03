@@ -8,7 +8,7 @@ import { addDays, datePart, formatDayTitle, timePart, today as todayStr, weekSta
 import { dueLabel, isOverdue } from '../lib/due'
 import { holidayName } from '../lib/holidays'
 import type { Go } from '../lib/nav'
-import { plainNote } from '../lib/photoText'
+import { plainNote } from '../lib/fileText'
 import ItemViewer, { type ViewTarget } from './ItemViewer'
 import StatusSelect from './StatusSelect'
 import WelcomeCard from './WelcomeCard'

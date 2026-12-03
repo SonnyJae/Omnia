@@ -1,4 +1,4 @@
-package com.omnia.photo;
+package com.omnia.attachment;
 
 import com.omnia.common.BadRequestException;
 import com.omnia.common.NotFoundException;
@@ -14,18 +14,19 @@ import java.util.Set;
 import java.util.UUID;
 
 @Service
-public class PhotoService {
+public class AttachmentService {
 
-    static final int MAX_BYTES = 5 * 1024 * 1024;
+    /** 화면(db/files.ts)·nginx 제한과 같이 바꿀 것 */
+    static final int MAX_BYTES = 50 * 1024 * 1024;
     private static final Duration UNUSED_GRACE = Duration.ofDays(1);
 
-    private final PhotoRepository repository;
+    private final AttachmentRepository repository;
 
-    public PhotoService(PhotoRepository repository) {
+    public AttachmentService(AttachmentRepository repository) {
         this.repository = repository;
     }
 
-    /** 서버에 없는 사진들 */
+    /** 서버에 없는 파일들 */
     @Transactional(readOnly = true)
     public List<UUID> missing(UUID userId, List<UUID> ids) {
         if (ids.isEmpty()) return List.of();
@@ -35,19 +36,18 @@ public class PhotoService {
 
     @Transactional
     public void save(UUID userId, UUID id, byte[] data) {
-        boolean jpeg = data.length > 3 && (data[0] & 0xFF) == 0xFF && (data[1] & 0xFF) == 0xD8 && (data[2] & 0xFF) == 0xFF;
-        if (!jpeg || data.length > MAX_BYTES) throw new BadRequestException("5MB 이하의 JPEG 사진만 올릴 수 있습니다.");
-        if (!repository.existsById(id)) repository.save(new Photo(id, userId, data));
+        if (data.length > MAX_BYTES) throw new BadRequestException("파일은 하나에 50MB까지 올릴 수 있습니다.");
+        if (!repository.existsById(id)) repository.save(new Attachment(id, userId, data));
     }
 
     @Transactional(readOnly = true)
     public byte[] get(UUID userId, UUID id) {
         return repository.findByIdAndUserId(id, userId)
-                .orElseThrow(() -> new NotFoundException("사진을 찾을 수 없습니다."))
+                .orElseThrow(() -> new NotFoundException("파일을 찾을 수 없습니다."))
                 .getData();
     }
 
-    /** 하루 한 번: 메모에서 빠졌거나 완전히 삭제된 메모의 사진 정리 */
+    /** 하루 한 번: 메모에서 빠졌거나 완전히 삭제된 메모의 파일 정리 */
     @Scheduled(initialDelayString = "PT1H", fixedDelayString = "P1D")
     @Transactional
     public void deleteUnused() {

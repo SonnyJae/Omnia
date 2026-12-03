@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent } from 'react'
-import { addPhoto } from '../db/photos'
+import { addFile } from '../db/files'
 import { joinTasks, splitTasks, type TaskItem } from '../lib/markdownTasks'
-import { joinPhotos, splitPhotos } from '../lib/photoText'
+import { joinFiles, splitFiles, type FileRef } from '../lib/fileText'
 import ChecklistEditor from './ChecklistEditor'
 import Markdown from './Markdown'
-import PhotoThumb from './PhotoThumb'
+import FileThumb from './FileThumb'
 
 interface Props {
   value: string
@@ -17,8 +17,10 @@ interface Props {
    * 저장 형식은 그대로 '- [ ] 항목' (다른 기기·내보내기와 호환) — 글 아래에 모아 둔다.
    */
   checklist?: boolean
-  /** 사진 넣기 (메모만) */
-  allowPhotos?: boolean
+  /** 파일 넣기 (메모만) */
+  allowFiles?: boolean
+  /** 파일을 넣는 중인지 (끝나기 전에 저장하면 파일이 빠지므로) */
+  onBusy?: (busy: boolean) => void
 }
 
 /** 서식 기호가 들어 있는지 (있을 때만 미리보기를 보여 준다) */
@@ -28,16 +30,16 @@ const FORMATTED = /\*\*|~~|`|^\s*[-*+] |^\s*\d+\. |^#{1,6} |\]\(|https?:\/\//m
  * 메모 입력: 글 칸 + (필요하면) 체크박스 목록.
  * 기호를 외우지 않아도 되게 서식 버튼, 서식을 쓰면 실제 보이는 모양 미리보기.
  */
-export default function MemoEditor({ value, onChange, placeholder, rows = 4, autoFocus, checklist = true, allowPhotos = false }: Props) {
+export default function MemoEditor({ value, onChange, placeholder, rows = 4, autoFocus, checklist = true, allowFiles = false, onBusy }: Props) {
   const ref = useRef<HTMLTextAreaElement>(null)
   const split = () => {
     const t = checklist ? splitTasks(value) : { text: value, tasks: [] as TaskItem[] }
-    return { ...t, ...(allowPhotos ? splitPhotos(t.text) : { photos: [] as string[] }) }
+    return { ...t, ...(allowFiles ? splitFiles(t.text) : { files: [] as FileRef[] }) }
   }
   const [text, setText] = useState(() => split().text)
   const [tasks, setTasks] = useState<TaskItem[]>(() => split().tasks)
-  const [photos, setPhotos] = useState(() => split().photos)
-  const [photoState, setPhotoState] = useState<{ busy?: boolean; error?: string }>({})
+  const [files, setFiles] = useState(() => split().files)
+  const [fileState, setFileState] = useState<{ busy?: boolean; error?: string }>({})
   const fileInput = useRef<HTMLInputElement>(null)
   const [showChecklist, setShowChecklist] = useState(() => split().tasks.length > 0)
   /** ☐ 체크를 누를 때마다 체크 목록의 새 항목 칸으로 커서 */
@@ -49,16 +51,16 @@ export default function MemoEditor({ value, onChange, placeholder, rows = 4, aut
     if (value === emitted.current) return
     emitted.current = value
     const t = checklist ? splitTasks(value) : { text: value, tasks: [] }
-    const s = { ...t, ...(allowPhotos ? splitPhotos(t.text) : { photos: [] }) }
+    const s = { ...t, ...(allowFiles ? splitFiles(t.text) : { files: [] }) }
     setText(s.text)
-    setPhotos(s.photos)
-    setPhotoState((p) => (p.error ? {} : p))
+    setFiles(s.files)
+    setFileState((p) => (p.error ? {} : p))
     setTasks(s.tasks)
     setShowChecklist(s.tasks.length > 0)
-  }, [value, checklist, allowPhotos])
+  }, [value, checklist, allowFiles])
 
-  const emit = (nextText: string, nextTasks: TaskItem[], nextPhotos = photos) => {
-    const body = joinPhotos(nextText, nextPhotos)
+  const emit = (nextText: string, nextTasks: TaskItem[], nextFiles = files) => {
+    const body = joinFiles(nextText, nextFiles)
     const v = checklist ? joinTasks(body, nextTasks) : body
     emitted.current = v
     onChange(v)
@@ -66,37 +68,39 @@ export default function MemoEditor({ value, onChange, placeholder, rows = 4, aut
   const changeText = (t: string) => { setText(t); emit(t, tasks) }
   const changeTasks = (ts: TaskItem[]) => { setTasks(ts); emit(text, ts) }
 
-  const changePhotos = (ps: string[]) => { setPhotos(ps); emit(text, tasks, ps) }
-  /** 사진을 줄이는 동안 글을 더 썼을 수 있으니 끝났을 때의 최신 내용에 붙인다 */
-  const appendPhotos = useRef((_ids: string[]) => {})
-  useEffect(() => { appendPhotos.current = (ids) => changePhotos([...photos, ...ids]) })
+  const changeFiles = (fs: FileRef[]) => { setFiles(fs); emit(text, tasks, fs) }
+  /** 파일을 읽는 동안 글을 더 썼을 수 있으니 끝났을 때의 최신 내용에 붙인다 */
+  const appendFiles = useRef((_added: FileRef[]) => {})
+  useEffect(() => { appendFiles.current = (added) => changeFiles([...files, ...added]) })
 
-  const addFiles = async (files: File[]) => {
-    if (!files.length) return
-    setPhotoState({ busy: true })
-    const added: string[] = []
+  const addFiles = async (picked: File[]) => {
+    if (!picked.length) return
+    setFileState({ busy: true })
+    onBusy?.(true)
+    const added: FileRef[] = []
     let error: string | undefined
-    for (const f of files) {
+    for (const f of picked) {
       try {
-        added.push(await addPhoto(f))
+        added.push(await addFile(f))
       } catch (e) {
         error = e instanceof Error ? e.message : String(e)
       }
     }
-    if (added.length) appendPhotos.current(added)
-    setPhotoState({ error })
+    if (added.length) appendFiles.current(added)
+    setFileState({ error })
+    onBusy?.(false)
   }
   const onPick = (e: ChangeEvent<HTMLInputElement>) => {
-    const files = [...(e.target.files ?? [])]
-    e.target.value = '' // 같은 사진을 다시 고를 수 있도록
-    void addFiles(files)
+    const picked = [...(e.target.files ?? [])]
+    e.target.value = '' // 같은 파일을 다시 고를 수 있도록
+    void addFiles(picked)
   }
-  /** 캡처한 화면 붙여넣기 (글이 함께 있으면 글을 붙인다) */
+  /** 캡처한 화면·복사한 파일 붙여넣기 (글이 함께 있으면 글을 붙인다) */
   const onPaste = (e: ClipboardEvent) => {
-    const files = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/'))
-    if (!allowPhotos || !files.length || e.clipboardData.getData('text/plain')) return
+    const pasted = [...e.clipboardData.files]
+    if (!allowFiles || !pasted.length || e.clipboardData.getData('text/plain')) return
     e.preventDefault()
-    void addFiles(files)
+    void addFiles(pasted)
   }
 
   /** 바꾼 뒤 커서·선택 위치를 되돌려 놓는다 */
@@ -166,12 +170,12 @@ export default function MemoEditor({ value, onChange, placeholder, rows = 4, aut
         <button type="button" onClick={toggleList} title="목록">• 목록</button>
         {checklist && <button type="button" onClick={addChecklist} title="체크 목록">☐ 체크</button>}
         <button type="button" onClick={() => wrap('[', '](https://)', '링크 이름')} title="링크 (괄호 안에 주소를 넣으세요)">🔗 링크</button>
-        {allowPhotos && (
+        {allowFiles && (
           <>
-            <button type="button" onClick={() => fileInput.current?.click()} disabled={photoState.busy} title="사진 넣기 (캡처한 화면은 Ctrl+V)">
-              📷 {photoState.busy ? '넣는 중…' : '사진'}
+            <button type="button" onClick={() => fileInput.current?.click()} disabled={fileState.busy} title="사진·파일 넣기 (캡처한 화면은 Ctrl+V)">
+              📎 {fileState.busy ? '넣는 중…' : '파일'}
             </button>
-            <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={onPick} />
+            <input ref={fileInput} type="file" multiple hidden onChange={onPick} />
           </>
         )}
       </div>
@@ -184,10 +188,10 @@ export default function MemoEditor({ value, onChange, placeholder, rows = 4, aut
         autoFocus={autoFocus}
         onPaste={onPaste}
       />
-      {photoState.error && <p className="error">{photoState.error}</p>}
-      {photos.length > 0 && (
-        <div className="photo-strip">
-          {photos.map((id) => <PhotoThumb key={id} id={id} onRemove={() => changePhotos(photos.filter((p) => p !== id))} />)}
+      {fileState.error && <p className="error">{fileState.error}</p>}
+      {files.length > 0 && (
+        <div className="file-strip">
+          {files.map((f) => <FileThumb key={f.id} file={f} onRemove={() => changeFiles(files.filter((x) => x.id !== f.id))} />)}
         </div>
       )}
       {showPreview && (

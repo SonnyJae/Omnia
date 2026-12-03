@@ -1,7 +1,7 @@
 import type { Note } from '../api/note'
 import { linkKey, type LinkKind, type LinkTarget } from '../db/store'
 import type { Go } from '../lib/nav'
-import { plainNote } from '../lib/photoText'
+import { plainNote } from '../lib/fileText'
 
 const noteLabel = (n: Note) => n.title || plainNote(n.content).split('\n')[0].slice(0, 60) || '(빈 메모)'
 

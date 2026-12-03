@@ -1,5 +1,5 @@
 // 웹 화면에 노출하는 최소한의 데스크톱 기능 (Node 기능은 직접 노출하지 않음)
-const { contextBridge, ipcRenderer } = require('electron')
+const { contextBridge, ipcRenderer, webUtils } = require('electron')
 
 contextBridge.exposeInMainWorld('omniaDesktop', {
   isDesktop: true,
@@ -27,6 +27,9 @@ contextBridge.exposeInMainWorld('omniaDesktop', {
   setQuickShortcut: (shortcut) => ipcRenderer.invoke('omnia:quick:set', shortcut),
   /** 자동 백업 */
   writeBackup: (p) => ipcRenderer.invoke('omnia:backup:write', p),
+  missingBackupFiles: (folder, ids) => ipcRenderer.invoke('omnia:backup:missing-files', folder, ids),
+  writeBackupFile: (p) => ipcRenderer.invoke('omnia:backup:write-file', p),
+  readBackupFile: (json, id) => ipcRenderer.invoke('omnia:backup:read-file', webUtils.getPathForFile(json), id),
   defaultBackupFolder: () => ipcRenderer.invoke('omnia:backup:default-folder'),
   chooseFolder: (current) => ipcRenderer.invoke('omnia:backup:choose-folder', current),
   openFolder: (folder) => ipcRenderer.invoke('omnia:backup:open-folder', folder),

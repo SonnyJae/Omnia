@@ -24,6 +24,11 @@ interface OmniaDesktop {
   setQuickShortcut?(shortcut: string): Promise<QuickShortcut>
   /** 자동 백업: 폴더(빈 값 = 기본 폴더)에 백업 파일을 쓰고 최근 keep 개만 남김 → 저장 경로 */
   writeBackup?(p: { content: string; folder: string; keep: number }): Promise<string>
+  /** 백업 폴더에 아직 없는 첨부 파일 id */
+  missingBackupFiles?(folder: string, ids: string[]): Promise<string[]>
+  writeBackupFile?(p: { folder: string; id: string; name: string; data: ArrayBuffer }): Promise<void>
+  /** 고른 백업 JSON 옆 폴더에서 첨부 파일 읽기 (없으면 null) */
+  readBackupFile?(json: File, id: string): Promise<Uint8Array<ArrayBuffer> | null>
   /** 기본 백업 폴더 경로 (문서\Omnia 백업) */
   defaultBackupFolder?(): Promise<string>
   /** 폴더 선택 대화상자 → 경로, 취소하면 null */

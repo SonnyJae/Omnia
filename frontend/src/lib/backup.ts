@@ -1,5 +1,7 @@
-import { exportAll, importAll, type Backup, type ImportResult } from '../db/store'
+import { listFiles, saveFiles } from '../db/files'
+import { exportAll, filesChanged, importAll, listFileRefs, type Backup, type ImportResult } from '../db/store'
 import { desktop, isNative } from './platform'
+import { saveBlob } from './saveFile'
 
 function backupFileName() {
   const d = new Date()
@@ -13,24 +15,6 @@ export interface ExportOutcome {
   savedPath?: string | null
 }
 
-/**
- * 모바일 앱: 앱 임시 폴더에 파일을 만들고 안드로이드 공유 화면을 띄운다
- * (드라이브·파일 앱·카톡 등으로 저장/전송). 안드로이드 WebView 는 <a download> 를 지원하지 않음.
- * 웹 빌드에 포함되지 않도록 필요할 때만 불러온다.
- */
-async function shareFileNative(name: string, json: string): Promise<boolean> {
-  const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem')
-  const { Share } = await import('@capacitor/share')
-  const { uri } = await Filesystem.writeFile({ path: name, data: json, directory: Directory.Cache, encoding: Encoding.UTF8 })
-  try {
-    await Share.share({ title: 'Omnia 백업', files: [uri], dialogTitle: '백업 파일 저장 · 보내기' })
-    return true
-  } catch (e) {
-    if (/cancel/i.test(String(e))) return false // 공유 화면에서 취소
-    throw e
-  }
-}
-
 /** 전체 데이터를 JSON 파일로 저장 (데스크톱: 저장 대화상자, 모바일 앱: 공유 화면, 웹: 다운로드) */
 export async function exportToFile(): Promise<ExportOutcome> {
   const data = await exportAll()
@@ -41,14 +25,9 @@ export async function exportToFile(): Promise<ExportOutcome> {
     return { data, savedPath: await desktop.saveFile(name, json) }
   }
   if (isNative) {
-    return { data, savedPath: (await shareFileNative(name, json)) ? undefined : null }
+    return { data, savedPath: (await saveBlob(new Blob([json]), name)) ? undefined : null }
   }
-  const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  a.click()
-  URL.revokeObjectURL(url)
+  await saveBlob(new Blob([json], { type: 'application/json' }), name)
   return { data }
 }
 
@@ -60,8 +39,20 @@ export async function importFromFile(file: File): Promise<ImportResult> {
   } catch {
     throw new Error('JSON 파일을 읽을 수 없습니다.')
   }
-  return importAll(data)
+  const result = await importAll(data)
+
+  // 자동 백업은 첨부 파일이 JSON 옆 폴더에 따로 있다 → 거기서 마저 가져온다
+  const have = new Set((await listFiles()).map((f) => f.id))
+  let missingFiles = 0
+  for (const { id } of (await listFileRefs()).filter((f) => !have.has(f.id))) {
+    const bytes = await desktop?.readBackupFile?.(file, id)
+    if (bytes) await saveFiles([{ id, blob: new Blob([bytes]) }])
+    else missingFiles++
+  }
+  filesChanged()
+  return { ...result, missingFiles }
 }
 
 export const importMessage = (r: ImportResult) =>
   `불러왔어요: 새 항목 ${r.added}개, 갱신 ${r.updated}개, 건너뜀 ${r.skipped}개`
+  + (r.missingFiles ? `. 메모에 넣은 파일 ${r.missingFiles}개는 백업에 없어요. 자동 백업이라면 '첨부 파일' 폴더를 JSON 파일과 같은 곳에 두고 다시 불러오세요.` : '')

@@ -11,7 +11,7 @@ import TodoView from './components/TodoView'
 import TrashView from './components/TrashView'
 import UndoToast from './components/UndoToast'
 import { useTheme } from './db/hooks'
-import { cleanPhotos } from './db/store'
+import { cleanFiles } from './db/store'
 import { startSync } from './db/sync'
 import { startAutoBackup } from './lib/autoBackup'
 import { onBack, startBackButton } from './lib/backButton'
@@ -46,7 +46,7 @@ export default function App() {
   const tab = nav.tab
 
   useEffect(() => startSync(), [])
-  useEffect(() => { void cleanPhotos() }, [])
+  useEffect(() => { void cleanFiles() }, [])
   // 데스크톱: 정한 주기마다 자동 백업
   useEffect(() => startAutoBackup(), [])
 

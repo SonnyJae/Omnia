@@ -3,7 +3,8 @@
  * 최근 N개만 남긴다. 서버 없이 쓰는 폐쇄망 PC에서 데이터를 잃지 않게 하기 위함.
  * 설정·마지막 백업 기록은 이 기기(localStorage)에만 둔다.
  */
-import { exportAll, type Backup } from '../db/store'
+import { getFile, listFiles } from '../db/files'
+import { exportAll, listFileRefs, type Backup } from '../db/store'
 import { desktop, isDesktop } from './platform'
 
 export type BackupInterval = 'off' | 'daily' | 'every3days' | 'weekly'
@@ -106,14 +107,33 @@ function signature(b: Backup): string {
   return `${all.length}:${latest}`
 }
 
+/** 첨부 파일 원본은 백업 폴더 안에 한 번씩만 복사한다 (백업마다 담으면 용량이 금방 불어남) */
+async function backupFiles() {
+  if (!desktop?.missingBackupFiles || !desktop.writeBackupFile) return
+  const have = new Set((await listFiles()).map((f) => f.id))
+  const refs = (await listFileRefs()).filter((f) => have.has(f.id))
+  if (!refs.length) return
+  const missing = new Set(await desktop.missingBackupFiles(settings.folder, refs.map((f) => f.id)))
+  for (const { id, name } of refs.filter((f) => missing.has(f.id))) {
+    const file = await getFile(id)
+    if (file) await desktop.writeBackupFile({ folder: settings.folder, id, name, data: await file.blob.arrayBuffer() })
+  }
+}
+
 /**
  * 지금 백업. force=false 면 지난 백업 뒤로 바뀐 게 없을 때 건너뛴다.
  * @returns 저장한 경로, 건너뛰면 null
  */
 export async function backupNow(force = true): Promise<string | null> {
   if (!desktop?.writeBackup) throw new Error('설치형 데스크톱 앱에서만 쓸 수 있어요.')
-  const data = await exportAll()
+  const data = await exportAll(false)
   const sig = signature(data)
+  try {
+    await backupFiles()
+  } catch (e) {
+    setState({ error: e instanceof Error ? e.message : String(e) })
+    throw e
+  }
   if (!force && sig === state.lastSignature) {
     setState({ lastAt: new Date().toISOString(), error: null }) // 확인했음 → 다음 주기까지 대기
     return null

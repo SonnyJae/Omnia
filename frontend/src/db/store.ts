@@ -9,9 +9,9 @@ import { daysBetween, keepPattern, nextDue, normalizeRule, occurrencesBetween, u
 import { clearTasks, toggleTask } from '../lib/markdownTasks'
 import { forgetUndo, recordUndo, showUndo } from '../lib/undo'
 import { uuid } from '../lib/uuid'
-import { isPhotoId, photoIds, plainNote } from '../lib/photoText'
+import { fileRefs, isFileId, plainNote, type FileRef } from '../lib/fileText'
 import { getAll, getOne, promisify, transaction } from './idb'
-import { deletePhotos, fromBase64, listPhotos, savePhotos, toBase64 } from './photos'
+import { deleteFiles, fromBase64, listFiles, saveFiles, toBase64 } from './files'
 
 type ItemOf<K extends Kind> = SyncItems[K][number]
 type Meta = 'id' | 'deleted' | 'createdAt' | 'editedAt' | 'updatedAt'
@@ -421,19 +421,20 @@ export const toggleNotePin = async (id: string) => {
 }
 export const deleteNote = (id: string) => remove('notes', id)
 
-/** 메모(휴지통 포함)에 쓰인 사진 id */
-export async function listPhotoRefs(): Promise<string[]> {
-  return [...new Set((await getAll<Note>('notes')).flatMap((n) => photoIds(n.content)))]
+/** 메모(휴지통 포함)에 쓰인 첨부 파일 */
+export async function listFileRefs(): Promise<FileRef[]> {
+  const refs = (await getAll<Note>('notes')).flatMap((n) => fileRefs(n.content))
+  return [...new Map(refs.map((f) => [f.id, f])).values()]
 }
 
-/** 동기화로 사진을 받았을 때 화면 갱신 */
-export const photosChanged = () => notify(false)
+/** 동기화로 첨부 파일을 받았을 때 화면 갱신 */
+export const filesChanged = () => notify(false)
 
-/** 어느 메모에도 없는 사진 지우기. 쓰는 중인 메모의 사진일 수 있어 keepMs 안에 넣은 것은 둔다 */
-export async function cleanPhotos(keepMs = 86_400_000) {
-  const used = new Set(await listPhotoRefs())
+/** 어느 메모에도 없는 첨부 파일 지우기. 쓰는 중인 메모의 것일 수 있어 keepMs 안에 넣은 것은 둔다 */
+export async function cleanFiles(keepMs = 86_400_000) {
+  const used = new Set((await listFileRefs()).map((f) => f.id))
   const before = Date.now() - keepMs
-  await deletePhotos((await listPhotos()).filter((p) => !used.has(p.id) && p.savedAt < before).map((p) => p.id))
+  await deleteFiles((await listFiles()).filter((p) => !used.has(p.id) && p.savedAt < before).map((p) => p.id))
 }
 
 // ─── 캘린더 ─────────────────────────────────────────────────
@@ -628,17 +629,17 @@ const BLANK: { [K in Kind]: Omit<ItemOf<K>, Meta> } = {
 /** 휴지통에서 완전히 삭제 (되돌릴 수 없음) */
 export async function purge(items: Pick<TrashItem, 'kind' | 'id'>[]) {
   const t = now()
-  const photos = new Set<string>()
+  const files = new Set<string>()
   await transaction(KINDS, 'readwrite', async (tx) => {
     for (const { kind, id } of items) {
       const store = tx.objectStore(kind)
       const cur = await promisify(store.get(id) as IDBRequest<Local<ItemOf<typeof kind>> | undefined>)
-      if (cur?.deleted && 'content' in cur) photoIds(cur.content).forEach((p) => photos.add(p))
+      if (cur?.deleted && 'content' in cur) fileRefs(cur.content).forEach((f) => files.add(f.id))
       if (cur?.deleted) await promisify(store.put({ ...cur, ...BLANK[kind], editedAt: t, dirty: 1 }))
     }
   })
-  for (const id of await listPhotoRefs()) photos.delete(id) // 다른 메모에도 있는 사진은 남긴다
-  await deletePhotos([...photos])
+  for (const f of await listFileRefs()) files.delete(f.id) // 다른 메모에도 있는 파일은 남긴다
+  await deleteFiles([...files])
   forgetUndo(items.map((x) => x.id))
   notify(true)
 }
@@ -674,7 +675,7 @@ export async function searchAll(query: string): Promise<SearchResult> {
       .filter((s) => hit(s.title, s.location, s.memo))
       .sort((a, b) => b.startAt.localeCompare(a.startAt))
       .slice(0, SEARCH_LIMIT),
-    notes: notes.filter((n) => hit(n.title, plainNote(n.content), ...n.tags)).slice(0, SEARCH_LIMIT),
+    notes: notes.filter((n) => hit(n.title, plainNote(n.content), ...n.tags, ...fileRefs(n.content).map((f) => f.name))).slice(0, SEARCH_LIMIT),
   }
 }
 
@@ -760,27 +761,39 @@ export interface Backup extends SyncItems {
   /** v1: 할 일·일정, v2: + 업무 지시·메모 */
   version: 2
   exportedAt: string
-  /** 메모 사진 (JPEG, base64). 사진 기능 이전 백업에는 없음 */
+  /** 메모 첨부 파일의 원본 (base64). 자동 백업은 파일을 폴더에 따로 둔다 */
   photos?: { id: string; data: string }[]
 }
 
-/** 삭제된 항목도 포함 (불러올 때 삭제 사실도 합쳐지도록) */
-export async function exportAll(): Promise<Backup> {
+/** 백업 파일 하나에 담을 첨부 파일 전체 크기 (더 크면 파일을 만들거나 다시 읽다가 메모리가 모자랄 수 있음) */
+const EMBED_MAX = 100 * 1024 * 1024
+
+/**
+ * 삭제된 항목도 포함 (불러올 때 삭제 사실도 합쳐지도록).
+ * embedFiles: 첨부 파일까지 담기. 너무 크면 글만 담고 photos 가 없다
+ */
+export async function exportAll(embedFiles = true): Promise<Backup> {
   const items = emptyItems()
   await Promise.all(KINDS.map(async (kind) => {
     const all = await getAll<Local<ItemOf<typeof kind>>>(kind)
     ;(items[kind] as ItemOf<typeof kind>[]) = all.map((x) => strip<ItemOf<typeof kind>>(x))
   }))
-  const used = new Set(await listPhotoRefs())
-  const photos: Backup['photos'] = []
-  for (const p of await listPhotos()) if (used.has(p.id)) photos.push({ id: p.id, data: await toBase64(p.blob) })
-  return { app: 'omnia', version: 2, exportedAt: now(), ...items, photos }
+  const backup: Backup = { app: 'omnia', version: 2, exportedAt: now(), ...items }
+  if (!embedFiles) return backup
+  const used = new Set((await listFileRefs()).map((f) => f.id))
+  const files = (await listFiles()).filter((f) => used.has(f.id))
+  if (files.reduce((sum, f) => sum + f.blob.size, 0) > EMBED_MAX) return backup
+  backup.photos = []
+  for (const f of files) backup.photos.push({ id: f.id, data: await toBase64(f.blob) })
+  return backup
 }
 
 export interface ImportResult {
   added: number
   updated: number
   skipped: number
+  /** 백업에 없어 되살리지 못한 첨부 파일 수 */
+  missingFiles?: number
 }
 
 const isStr = (v: unknown): v is string => typeof v === 'string'
@@ -814,7 +827,7 @@ export async function importAll(data: unknown): Promise<ImportResult> {
   const result: ImportResult = { added: 0, updated: 0, skipped: 0 }
   const photos = (data as { photos?: unknown }).photos
   if (Array.isArray(photos)) {
-    await savePhotos(photos.filter((p) => p && isPhotoId(p.id) && isStr(p.data)).map((p) => ({ id: p.id, blob: fromBase64(p.data) })))
+    await saveFiles(photos.filter((p) => p && isFileId(p.id) && isStr(p.data)).map((p) => ({ id: p.id, blob: fromBase64(p.data) })))
   }
 
   await transaction(KINDS, 'readwrite', async (tx) => {
