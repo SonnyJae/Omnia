@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { onBack } from '../lib/backButton'
 import { ModalContext, useModalClose } from '../lib/modalGuard'
 
 interface Props {
@@ -51,13 +52,20 @@ export default function Modal({ label, onClose, children }: Props) {
   }, [])
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.isComposing) return // 한글 조합 취소는 창 닫기가 아님
+    const back = () => {
       if (asking) setAsking(false)
       else guard.requestClose()
+      return true
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.isComposing) back() // 한글 조합 취소는 창 닫기가 아님
     }
     document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
+    const offBack = onBack(back) // 안드로이드 뒤로가기
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      offBack()
+    }
   }, [asking, guard])
 
   const discard = () => {

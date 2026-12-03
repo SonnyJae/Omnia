@@ -3,8 +3,9 @@
 // - 데이터는 이 PC의 앱 전용 저장소(IndexedDB)에 저장, 서버 동기화는 설정에서 켜고 끈다
 // - 창을 닫아도 트레이에 남아 알림(Windows 토스트)을 보낸다. 완전히 끄려면 트레이 메뉴 → 종료
 const {
-  app, BrowserWindow, Menu, Notification, Tray, dialog, ipcMain, nativeImage, nativeTheme, net, protocol, shell,
+  app, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, ipcMain, nativeImage, nativeTheme, net, protocol, screen, shell,
 } = require('electron')
+const { readFileSync, writeFileSync } = require('node:fs')
 const fs = require('node:fs/promises')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
@@ -53,10 +54,68 @@ async function serveFile(request) {
   return net.fetch(pathToFileURL(file).toString())
 }
 
+// ─── 창 크기·위치 기억 ─────────────────────────────────────
+
+const windowStateFile = () => path.join(app.getPath('userData'), 'window-state.json')
+
+/** 지난번 창 크기·위치. 그 자리에 모니터가 없으면 크기만 쓰고 가운데에 띄운다 */
+function loadWindowState() {
+  const initial = { bounds: { width: 1200, height: 820 }, maximized: false }
+  if (process.env.OMNIA_SMOKE_TEST) return initial
+  try {
+    const { x, y, width, height, maximized } = JSON.parse(readFileSync(windowStateFile(), 'utf8'))
+    if (![x, y, width, height].every(Number.isInteger)) return initial
+    const area = screen.getDisplayMatching({ x, y, width, height }).workArea
+    const size = { width: Math.min(width, area.width), height: Math.min(height, area.height) }
+    // 제목 줄을 잡을 수 있는 위치인지
+    const reachable = x + width > area.x + 100 && x < area.x + area.width - 100 && y >= area.y - 10 && y < area.y + area.height - 50
+    return { bounds: reachable ? { x, y, ...size } : size, maximized: maximized === true }
+  } catch {
+    return initial // 처음 실행이거나 파일이 깨짐
+  }
+}
+
+function saveWindowState() {
+  // 숨김·최소화 상태의 값은 저장하지 않음
+  if (!win || !win.isVisible() || win.isMinimized() || process.env.OMNIA_SMOKE_TEST) return
+  try {
+    writeFileSync(windowStateFile(), JSON.stringify({ ...win.getNormalBounds(), maximized: win.isMaximized() }))
+  } catch {
+    // 저장 못 해도 다음에 기본 크기로 뜰 뿐
+  }
+}
+
+// ─── 우클릭 메뉴 ───────────────────────────────────────────
+
+/** 입력칸: 잘라내기·복사·붙여넣기 / 선택한 글: 복사 / 링크: 열기·주소 복사. 해당 없으면 메뉴 없음 */
+function showContextMenu(_event, { isEditable, editFlags, selectionText, linkURL }) {
+  const items = []
+  if (/^https?:\/\//i.test(linkURL)) {
+    items.push(
+      { label: '링크 열기', click: () => void shell.openExternal(linkURL) },
+      { label: '링크 주소 복사', click: () => clipboard.writeText(linkURL) },
+    )
+  }
+  if (isEditable) {
+    items.push(
+      { label: '실행 취소', role: 'undo', enabled: editFlags.canUndo },
+      { type: 'separator' },
+      { label: '잘라내기', role: 'cut', enabled: editFlags.canCut },
+      { label: '복사', role: 'copy', enabled: editFlags.canCopy },
+      { label: '붙여넣기', role: 'paste', enabled: editFlags.canPaste },
+      { type: 'separator' },
+      { label: '모두 선택', role: 'selectAll', enabled: editFlags.canSelectAll },
+    )
+  } else if (selectionText.trim()) {
+    items.push({ label: '복사', role: 'copy' })
+  }
+  if (items.length && win) Menu.buildFromTemplate(items).popup({ window: win })
+}
+
 function createWindow() {
+  const { bounds, maximized } = loadWindowState()
   win = new BrowserWindow({
-    width: 1200,
-    height: 820,
+    ...bounds,
     minWidth: 360,
     minHeight: 480,
     title: 'Omnia',
@@ -76,8 +135,15 @@ function createWindow() {
     },
   })
 
+  // 트레이로 시작할 때 바로 최대화하면 창이 떠 버리므로 처음 보일 때 한다
+  if (maximized && START_HIDDEN) win.once('show', () => win?.maximize())
+  else if (maximized) win.maximize()
+  for (const name of ['resized', 'moved', 'maximize', 'unmaximize']) win.on(name, saveWindowState)
+  win.webContents.on('context-menu', showContextMenu)
+
   // 닫기 = 트레이로 숨기기
   win.on('close', (event) => {
+    saveWindowState()
     if (quitting || process.env.OMNIA_SMOKE_TEST) return
     event.preventDefault()
     win?.hide()

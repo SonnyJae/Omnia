@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import AssignmentView from './components/AssignmentView'
 import NotesView from './components/NotesView'
 import ReviewView from './components/ReviewView'
@@ -13,6 +13,7 @@ import UndoToast from './components/UndoToast'
 import { useTheme } from './db/hooks'
 import { startSync } from './db/sync'
 import { startAutoBackup } from './lib/autoBackup'
+import { onBack, startBackButton } from './lib/backButton'
 import { startNotifier } from './lib/notifier'
 import { desktop } from './lib/platform'
 import type { NavTarget, Tab } from './lib/nav'
@@ -30,8 +31,14 @@ const TABS: { key: Tab; label: string }[] = [
 const FLASH_MS = 1600
 const FIND_RETRY_FRAMES = 30
 
+interface NavState extends NavTarget {
+  seq: number
+  /** 뒤로가기로 돌아갈 화면들 (오늘 화면이 맨 처음) */
+  back: NavTarget[]
+}
+
 export default function App() {
-  const [nav, setNav] = useState<NavTarget & { seq: number }>({ tab: 'today', seq: 0 })
+  const [nav, setNav] = useState<NavState>({ tab: 'today', seq: 0, back: [] })
   const [error, setError] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const theme = useTheme()
@@ -54,8 +61,26 @@ export default function App() {
   /** 화면 이동 (seq 로 같은 탭 재이동도 새로 그리게) */
   const go = useCallback((target: NavTarget) => {
     setError(null)
-    setNav((prev) => ({ ...target, seq: prev.seq + 1 }))
+    setNav((prev) => ({
+      ...target,
+      seq: prev.seq + 1,
+      // 열었던 항목(id)은 빼고 화면만 기억
+      back: target.tab === 'today' ? [] : [...prev.back, { tab: prev.tab, date: prev.date, tag: prev.tag }].filter((t) => t.tab !== target.tab),
+    }))
   }, [])
+
+  // 안드로이드 뒤로가기: 이전 화면으로
+  const navNow = useRef(nav)
+  useEffect(() => { navNow.current = nav })
+  useEffect(() => startBackButton(), [])
+  useEffect(() => onBack(() => {
+    const { back, seq } = navNow.current
+    const target = back.at(-1)
+    if (!target) return false
+    setError(null)
+    setNav({ ...target, seq: seq + 1, back: back.slice(0, -1) })
+    return true
+  }), [])
 
   // 알림 (데스크톱 토스트 / 안드로이드 예약 / 브라우저) — 누르면 해당 화면으로
   useEffect(() => startNotifier(go), [go])
