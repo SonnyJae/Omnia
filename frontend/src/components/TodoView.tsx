@@ -5,7 +5,7 @@ import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from '@dnd-kit/utilities'
 import { useState, useSyncExternalStore, type ComponentProps } from 'react'
 import { useLiveQuery } from '../db/hooks'
-import { createTodo, deleteTodo, listTodos, reorderTodos, toggleTodo } from '../db/store'
+import { PRIORITY_RANK, createTodo, deleteTodo, listTodos, reorderTodos, toggleTodo } from '../db/store'
 import TodoForm from './TodoForm'
 import TodoItem from './TodoItem'
 import { TodoDetail, type DetailMode } from './ItemDetail'
@@ -19,6 +19,16 @@ interface Props {
   focusId?: string
   /** 다른 화면에서 태그를 눌러 왔을 때 */
   initialTag?: string
+}
+
+type Sort = 'manual' | 'priority'
+const SORTS: { key: Sort; label: string }[] = [
+  { key: 'manual', label: '내 순서' },
+  { key: 'priority', label: '우선순위' },
+]
+const SORT_KEY = 'omnia.todoSort'
+const readSort = (): Sort => {
+  try { return localStorage.getItem(SORT_KEY) === 'priority' ? 'priority' : 'manual' } catch { return 'manual' }
 }
 
 /** 미완료 할 일: ⠿ 손잡이로 끌어 순서 변경 */
@@ -48,6 +58,11 @@ export default function TodoView({ run, focusId, initialTag }: Props) {
   )
 
   const [tag, setTag] = useState<string | null>(initialTag ?? null)
+  const [sort, setSortState] = useState(readSort)
+  const setSort = (s: Sort) => {
+    setSortState(s)
+    try { localStorage.setItem(SORT_KEY, s) } catch { /* 무시 */ }
+  }
   const tagCounts = countTags(todos ?? [])
   const allTags = tagCounts.map(([t]) => t)
   const archiveDays = useSyncExternalStore(subscribeArchive, getArchiveDays)
@@ -60,10 +75,15 @@ export default function TodoView({ run, focusId, initialTag }: Props) {
 
   const remaining = todos?.filter((t) => !t.done).length ?? 0
   const openTodos = visible.filter((t) => !t.done)
+  // 우선순위가 같으면 마감일 빠른 순 → 내 순서
+  if (sort === 'priority') {
+    openTodos.sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]
+      || (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'))
+  }
   const doneTodos = visible.filter((t) => t.done)
   // 태그로 걸러 보는 중에는 일부만 보여서 순서를 매기면 전체 순서가 꼬인다 → 끌기 끔
-  const sortable = !tag && !showArchive
-  const order = pending && pending.base === todos ? pending.ids : openTodos.map((t) => t.id)
+  const sortable = sort === 'manual' && !tag && !showArchive
+  const order = sortable && pending && pending.base === todos ? pending.ids : openTodos.map((t) => t.id)
   const byId = new Map(openTodos.map((t) => [t.id, t]))
   const ordered = order.map((id) => byId.get(id)).filter((t) => t !== undefined)
 
@@ -85,7 +105,18 @@ export default function TodoView({ run, focusId, initialTag }: Props) {
 
   return (
     <>
-      <p className="muted section-meta">남은 할 일 {remaining}개{remaining > 1 && sortable ? ' · ⠿ 를 끌어 순서를 바꿀 수 있어요' : ''}</p>
+      <div className="section-head section-meta">
+        <span className="muted">남은 할 일 {remaining}개{remaining > 1 && sortable ? ' · ⠿ 를 끌어 순서를 바꿀 수 있어요' : ''}</span>
+        {remaining > 1 && (
+          <div className="segmented small" role="radiogroup" aria-label="정렬">
+            {SORTS.map((s) => (
+              <button key={s.key} role="radio" aria-checked={sort === s.key} className={sort === s.key ? 'active' : ''} onClick={() => setSort(s.key)}>
+                {s.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
       <TodoForm key={tag ?? ''} allTags={allTags} defaultTags={tag ? [tag] : []} onSubmit={(input) => run(() => createTodo(input))} />
       <TagFilter counts={tagCounts} value={tag} onChange={setTag} />

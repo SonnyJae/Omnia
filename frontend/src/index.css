@@ -249,6 +249,7 @@ button.danger { color: var(--danger); }
 /* 저장 안 된 내용이 있을 때 닫기 확인 */
 .modal-ask { position: sticky; bottom: -18px; margin: 14px -20px -18px; padding: 12px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: var(--surface); border-top: 2px solid var(--accent); font-weight: 600; }
 @media (max-width: 520px) { .modal-ask { bottom: calc(-14px - var(--safe-bottom)); margin: 14px -14px calc(-14px - var(--safe-bottom)); padding: 12px 14px calc(12px + var(--safe-bottom)); } }
+.section-head .segmented { flex-shrink: 0; }
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 
 /* 반복 일정 수정 범위 고르기 */
@@ -374,9 +375,9 @@ button.tag { border: none; cursor: pointer; font: inherit; font-size: 0.78rem; }
 @media (prefers-reduced-motion: reduce) { .undo-toast { animation: none; } }
 @media (max-width: 520px) { .undo-toast { bottom: 76px; } }
 /* 알림 설정 */
-.notify-list { border: none; padding: 0; margin: 8px 0; display: flex; flex-direction: column; gap: 10px; }
+.notify-list { min-width: 0; border: none; padding: 0; margin: 8px 0; display: flex; flex-direction: column; gap: 10px; }
 .notify-list:disabled { opacity: 0.5; }
-.notify-hint { margin: 2px 0 0 26px; }
+.small-text.notify-hint { margin: 2px 0 0 26px; white-space: normal; }
 .notify-sub { margin: -4px 0 0 26px; font-size: 0.9rem; }
 .form-row.inline { display: inline-flex; gap: 6px; align-items: center; }
 .form-row.inline > span { line-height: 1.2; }
@@ -407,7 +408,7 @@ button.tag { border: none; cursor: pointer; font: inherit; font-size: 0.78rem; }
 .badge { font-size: 0.8rem; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
 .badge.overdue { color: var(--danger); border-color: var(--danger); }
 
-.actions { display: flex; gap: 4px; }
+.actions { display: flex; align-items: center; gap: 4px; }
 
 .memo {
   margin: 8px 0 0 28px;

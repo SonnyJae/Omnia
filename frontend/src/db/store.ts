@@ -7,7 +7,7 @@ import type { Todo, TodoInput } from '../api/todo'
 import { addDays, datePart, localDate, today as todayStr, weekStart } from '../lib/date'
 import { daysBetween, keepPattern, nextDue, normalizeRule, occurrencesBetween, upcomingDay } from '../lib/recurrence'
 import { clearTasks, toggleTask } from '../lib/markdownTasks'
-import { showUndo } from '../lib/undo'
+import { forgetUndo, recordUndo, showUndo } from '../lib/undo'
 import { uuid } from '../lib/uuid'
 import { getAll, getOne, promisify, transaction } from './idb'
 
@@ -62,7 +62,14 @@ async function create<K extends Kind>(kind: K, fields: Omit<ItemOf<K>, Meta>): P
 async function patch<K extends Kind>(kind: K, id: string, changes: Partial<ItemOf<K>>) {
   const cur = await getOne<Local<ItemOf<K>>>(kind, id)
   if (!cur) throw new Error('항목을 찾을 수 없습니다.')
+  if (isPurged(cur)) return // 완전히 삭제한 항목은 되살아나지 않게
   await put(kind, { ...strip<ItemOf<K>>(cur), ...changes, editedAt: now() })
+}
+
+/** 사용자가 새로 추가 (Ctrl+Z 로 취소 가능) */
+async function add<K extends Kind>(kind: K, fields: Omit<ItemOf<K>, Meta>) {
+  const id = await create(kind, fields)
+  recordUndo(`${KIND_LABEL[kind]} 추가했어요`, () => patch(kind, id, { deleted: true } as Partial<ItemOf<K>>), id)
 }
 
 const KIND_LABEL: Record<Kind, string> = { todos: '할 일을', schedules: '일정을', assignments: '업무를', notes: '메모를' }
@@ -70,7 +77,7 @@ const KIND_LABEL: Record<Kind, string> = { todos: '할 일을', schedules: '일�
 /** 삭제 (휴지통으로) + 되돌리기 */
 async function remove(kind: Kind, id: string) {
   await patch(kind, id, { deleted: true })
-  showUndo(`${KIND_LABEL[kind]} 휴지통으로 옮겼어요`, () => restore(kind, id))
+  showUndo(`${KIND_LABEL[kind]} 휴지통으로 옮겼어요`, () => patch(kind, id, { deleted: false }), id)
 }
 
 /** 메모 속 체크 목록의 index 번째 항목 체크·해제 (field = 마크다운이 든 칸) */
@@ -84,19 +91,19 @@ export async function toggleMemoTask(
   const text = cur?.[field]
   if (typeof text !== 'string') return
   const next = toggleTask(text, index)
-  if (next !== text) await patch(kind, id, { [field]: next } as Partial<ItemOf<typeof kind>>)
+  if (next !== text) await undoable(kind, id, '체크를 바꿨어요', { [field]: next } as Partial<ItemOf<typeof kind>>, true)
 }
 
 /** 휴지통에서 되살리기 */
-export const restore = (kind: Kind, id: string) => patch(kind, id, { deleted: false })
+export const restore = (kind: Kind, id: string) => undoable(kind, id, `${KIND_LABEL[kind]} 되살렸어요`, { deleted: false }, true)
 
-/** 바꾸기 전 값으로 되돌리는 실행 취소 등록 */
-async function undoable<K extends Kind>(kind: K, id: string, message: string, changes: Partial<ItemOf<K>>) {
+/** 바꾸고, 바꾸기 전 값으로 되돌리는 실행 취소 등록 (quiet = 안내 없이 Ctrl+Z 로만) */
+async function undoable<K extends Kind>(kind: K, id: string, message: string, changes: Partial<ItemOf<K>>, quiet = false) {
   const cur = await getOne<ItemOf<K>>(kind, id)
   if (!cur) return
   const before = Object.fromEntries(Object.keys(changes).map((k) => [k, (cur as unknown as Record<string, unknown>)[k] ?? null])) as Partial<ItemOf<K>>
   await patch(kind, id, changes)
-  showUndo(message, () => patch(kind, id, before))
+  ;(quiet ? recordUndo : showUndo)(message, () => patch(kind, id, before), id)
 }
 
 // ─── 할 일 ─────────────────────────────────────────────────
@@ -117,18 +124,27 @@ export async function listTodos(): Promise<Todo[]> {
 
 /** 드래그 결과: 보이는 순서대로 0,1,2… 번호를 다시 매긴다 (바뀐 항목만 저장, 알림은 한 번) */
 export async function reorderTodos(ids: string[]) {
+  const before = await saveOrder(ids.map((id, i) => [id, i]))
+  if (before.length) recordUndo('순서를 바꿨어요', async () => { await saveOrder(before) })
+}
+
+type Order = [id: string, sortOrder: number | null]
+
+/** @returns 바뀐 항목들의 이전 순서 */
+async function saveOrder(order: Order[]): Promise<Order[]> {
   const t = now()
-  let changed = 0
+  const before: Order[] = []
   await transaction(['todos'], 'readwrite', async (tx) => {
     const store = tx.objectStore('todos')
-    for (const [i, id] of ids.entries()) {
+    for (const [id, sortOrder] of order) {
       const cur = await promisify(store.get(id) as IDBRequest<Local<Todo> | undefined>)
-      if (!cur || cur.sortOrder === i) continue
-      await promisify(store.put({ ...cur, sortOrder: i, editedAt: t, dirty: 1 }))
-      changed++
+      if (!cur || (cur.sortOrder ?? null) === sortOrder) continue
+      await promisify(store.put({ ...cur, sortOrder, editedAt: t, dirty: 1 }))
+      before.push([id, cur.sortOrder ?? null])
     }
   })
-  if (changed) notify(true)
+  if (before.length) notify(true)
+  return before
 }
 
 /** 마감일만 옮긴 값 (반복 할 일은 이번 것만 옮기고 반복 요일·날짜는 그대로) */
@@ -158,14 +174,14 @@ export async function moveOverdueTodosToToday() {
 const todoFields = (input: TodoInput): TodoInput =>
   ({ ...input, recurrence: input.dueDate ? normalizeRule(input.recurrence) : null })
 
-export const createTodo = async (input: TodoInput): Promise<void> => { await create('todos', { ...todoFields(input), done: false }) }
+export const createTodo = (input: TodoInput) => add('todos', { ...todoFields(input), done: false })
 
 export async function updateTodo(id: string, input: TodoInput) {
   const cur = await getOne<Todo>('todos', id)
   const fields = todoFields(input)
   // 마감일을 직접 바꾸면 그 날짜가 새 기준일
   if (fields.recurrence && cur && cur.dueDate !== fields.dueDate) fields.recurrence = { ...fields.recurrence, anchor: null }
-  await patch('todos', id, fields)
+  await undoable('todos', id, '할 일을 수정했어요', fields, true)
 }
 
 /**
@@ -192,8 +208,7 @@ export async function toggleTodo(id: string) {
     })
     return
   }
-  await patch('todos', id, { done: !cur.done, completedAt: cur.done ? null : now() })
-  if (!cur.done) showUndo('완료했어요', () => patch('todos', id, { done: false, completedAt: null }))
+  await undoable('todos', id, cur.done ? '완료를 취소했어요' : '완료했어요', { done: !cur.done, completedAt: cur.done ? null : now() }, cur.done)
 }
 export const deleteTodo = (id: string) => remove('todos', id)
 
@@ -201,11 +216,11 @@ export const deleteTodo = (id: string) => remove('todos', id)
 
 const scheduleFields = (input: ScheduleInput): ScheduleInput => ({ ...input, recurrence: normalizeRule(input.recurrence) })
 
-export const createSchedule = async (input: ScheduleInput): Promise<void> => { await create('schedules', scheduleFields(input)) }
-export const updateSchedule = (id: string, input: ScheduleInput) => patch('schedules', id, scheduleFields(input))
+export const createSchedule = (input: ScheduleInput) => add('schedules', scheduleFields(input))
+export const updateSchedule = (id: string, input: ScheduleInput) =>
+  undoable('schedules', id, '일정을 수정했어요', scheduleFields(input), true)
 export const deleteSchedule = (id: string) => remove('schedules', id)
 
-/** 반복 일정에서 한 회차만 삭제 (건너뛸 날짜로 추가) */
 /**
  * 상세 창용: 일정 하나 (반복 일정이면 occurrence 날짜의 회차로). 지워졌거나 그 회차가 빠졌으면 null
  */
@@ -216,6 +231,7 @@ export async function getScheduleOccurrence(id: string, occurrence?: string): Pr
   return expandSchedule(s, occurrence, occurrence).find((o) => o.occurrence === occurrence) ?? null
 }
 
+/** 반복 일정에서 한 회차만 삭제 (건너뛸 날짜로 추가) */
 export async function deleteScheduleOccurrence(id: string, date: string) {
   const cur = await getOne<Schedule>('schedules', id)
   const rule = normalizeRule(cur?.recurrence)
@@ -283,7 +299,7 @@ function expandSchedule(s: Schedule, from: string, to: string): ScheduleOccurren
 // ─── 업무 지시 ──────────────────────────────────────────────
 
 const STATUS_RANK: Record<AssignmentStatus, number> = { IN_PROGRESS: 0, RECEIVED: 1, ON_HOLD: 2, DONE: 3 }
-const PRIORITY_RANK = { HIGH: 0, MEDIUM: 1, LOW: 2 } as const
+export const PRIORITY_RANK = { HIGH: 0, MEDIUM: 1, LOW: 2 } as const
 
 /** 기한 가까운 순(없으면 뒤로) → 진행중 우선 → 우선순위 → 최근 지시 */
 export async function listAssignments(): Promise<Assignment[]> {
@@ -296,8 +312,8 @@ export async function listAssignments(): Promise<Assignment[]> {
     || b.assignedDate.localeCompare(a.assignedDate))
 }
 
-export const createAssignment = async (input: AssignmentInput): Promise<void> => void await
-  create('assignments', { ...input, completedAt: input.status === 'DONE' ? now() : null })
+export const createAssignment = (input: AssignmentInput) =>
+  add('assignments', { ...input, completedAt: input.status === 'DONE' ? now() : null })
 
 /** 상태가 완료로 바뀌면 완료 시각 기록, 완료에서 벗어나면 지움 */
 async function withCompletion(id: string, status: AssignmentStatus): Promise<Partial<Assignment>> {
@@ -307,7 +323,7 @@ async function withCompletion(id: string, status: AssignmentStatus): Promise<Par
 }
 
 export async function updateAssignment(id: string, input: AssignmentInput) {
-  await patch('assignments', id, { ...input, ...(await withCompletion(id, input.status)) })
+  await undoable('assignments', id, '업무를 수정했어요', { ...input, ...(await withCompletion(id, input.status)) }, true)
 }
 /** 캘린더에서 업무 기한 옮기기 */
 export const moveAssignmentDue = (id: string, date: string) =>
@@ -320,11 +336,8 @@ export async function moveAssignmentStatus(id: string, status: AssignmentStatus)
 }
 
 export async function setAssignmentStatus(id: string, status: AssignmentStatus) {
-  if (status === 'DONE') {
-    await undoable('assignments', id, '업무를 완료했어요', { status, ...(await withCompletion(id, status)) })
-    return
-  }
-  await patch('assignments', id, { status, ...(await withCompletion(id, status)) })
+  const done = status === 'DONE'
+  await undoable('assignments', id, done ? '업무를 완료했어요' : '업무 상태를 바꿨어요', { status, ...(await withCompletion(id, status)) }, !done)
 }
 export const deleteAssignment = (id: string) => remove('assignments', id)
 
@@ -333,7 +346,7 @@ export async function toggleChecklistItem(id: string, index: number) {
   const cur = await getOne<Assignment>('assignments', id)
   const list = cur?.checklist ?? []
   if (!list[index]) return
-  await patch('assignments', id, { checklist: list.map((c, i) => (i === index ? { ...c, done: !c.done } : c)) })
+  await undoable('assignments', id, '체크를 바꿨어요', { checklist: list.map((c, i) => (i === index ? { ...c, done: !c.done } : c)) }, true)
 }
 
 /** 자동완성용 지시자 목록 (자주 쓴 순) */
@@ -351,7 +364,7 @@ export async function listNotes(): Promise<Note[]> {
     Number(b.pinned) - Number(a.pinned) || b.editedAt.localeCompare(a.editedAt))
 }
 
-export const createNote = async (input: NoteInput): Promise<void> => { await create('notes', input) }
+export const createNote = (input: NoteInput) => add('notes', input)
 
 /** 연결 키: 'assignments:<id>' / 'schedules:<id>' */
 export type LinkKind = 'assignments' | 'schedules'
@@ -390,10 +403,10 @@ export async function listLinkTargets(): Promise<LinkTarget[]> {
       })),
   ]
 }
-export const updateNote = (id: string, input: NoteInput) => patch('notes', id, input)
+export const updateNote = (id: string, input: NoteInput) => undoable('notes', id, '메모를 수정했어요', input, true)
 export const toggleNotePin = async (id: string) => {
   const cur = await getOne<Note>('notes', id)
-  await patch('notes', id, { pinned: !cur?.pinned })
+  await undoable('notes', id, cur?.pinned ? '고정을 풀었어요' : '메모를 고정했어요', { pinned: !cur?.pinned }, true)
 }
 export const deleteNote = (id: string) => remove('notes', id)
 
@@ -561,11 +574,43 @@ export async function listTrash(): Promise<TrashItem[]> {
   for (const kind of KINDS) {
     const all = await getAll<Local<ItemOf<typeof kind>>>(kind)
     for (const x of all) {
-      if (!x.deleted || time(x.editedAt) < since) continue
+      if (!x.deleted || isPurged(x) || time(x.editedAt) < since) continue
       out.push({ kind, id: x.id, title: trashTitle(kind, x as unknown as Record<string, unknown>), deletedAt: x.editedAt })
     }
   }
   return out.sort((a, b) => b.deletedAt.localeCompare(a.deletedAt))
+}
+
+/**
+ * 완전히 삭제한 항목의 제목. 기록째 지우면 다른 기기나 옛 백업에서 되살아나므로,
+ * 내용은 모두 비우고 '지워졌다'는 표시만 남긴다 (서버도 제목은 비울 수 없다).
+ */
+const PURGED = '(완전히 삭제됨)'
+const isPurged = (x: { deleted: boolean; title: string | null }) => x.deleted && x.title === PURGED
+const EMPTY_DAY = '2000-01-01'
+
+const BLANK: { [K in Kind]: Omit<ItemOf<K>, Meta> } = {
+  todos: { title: PURGED, done: false, dueDate: null, priority: 'MEDIUM', memo: null, recurrence: null, completedAt: null, sortOrder: null, tags: [] },
+  schedules: { title: PURGED, allDay: true, startAt: `${EMPTY_DAY}T00:00:00`, endAt: `${EMPTY_DAY}T00:00:00`, location: null, memo: null, recurrence: null },
+  assignments: {
+    title: PURGED, requester: PURGED, assignedDate: EMPTY_DAY, dueDate: null, dueTime: null, status: 'RECEIVED', priority: 'MEDIUM',
+    instructions: null, result: null, checklist: [], completedAt: null, tags: [],
+  },
+  notes: { title: PURGED, content: null, pinned: false, tags: [], links: [] },
+}
+
+/** 휴지통에서 완전히 삭제 (되돌릴 수 없음) */
+export async function purge(items: Pick<TrashItem, 'kind' | 'id'>[]) {
+  const t = now()
+  await transaction(KINDS, 'readwrite', async (tx) => {
+    for (const { kind, id } of items) {
+      const store = tx.objectStore(kind)
+      const cur = await promisify(store.get(id) as IDBRequest<Local<ItemOf<typeof kind>> | undefined>)
+      if (cur?.deleted) await promisify(store.put({ ...cur, ...BLANK[kind], editedAt: t, dirty: 1 }))
+    }
+  })
+  forgetUndo(items.map((x) => x.id))
+  notify(true)
 }
 
 // ─── 통합 검색 ──────────────────────────────────────────────
@@ -754,6 +799,7 @@ export async function importAll(data: unknown): Promise<ImportResult> {
       }
     }
   })
+  forgetUndo() // 불러온 내용 위에 예전 값을 덮어쓰지 않게
   if (result.added + result.updated > 0) notify(true)
   return result
 }
