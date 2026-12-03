@@ -13,6 +13,7 @@ import {
 } from './notifySettings'
 import { desktop, isDesktop, isNative } from './platform'
 import { computeReminders, localTime, summaryKey, type Reminder } from './reminders'
+import { SNOOZE_ACTIONS, addSnooze, getSnoozed, type Snoozable } from './snooze'
 
 export type NotifySupport = 'desktop' | 'native' | 'web' | 'none'
 
@@ -79,9 +80,18 @@ export async function openExactAlarmSetting() {
 
 let navigate: Go | null = null
 
-function show(r: Pick<Reminder, 'key' | 'title' | 'body' | 'target'>) {
+const snoozable = ({ key, title, laterTitle, body, target }: Snoozable): Snoozable => ({ key, title, laterTitle, body, target })
+
+/** 켜 둔 알림 + 미뤄 둔 알림 (시각 순) */
+async function upcoming(s: NotifySettings, from: number, to: number): Promise<Reminder[]> {
+  if (!s.enabled) return []
+  const list = await computeReminders(s, from, to)
+  return [...list, ...getSnoozed().filter((r) => r.at >= from && r.at < to)].sort((a, b) => a.at - b.at)
+}
+
+function show(r: Snoozable) {
   if (notifySupport === 'desktop') {
-    desktop?.notify?.({ title: r.title, body: r.body, target: r.target })
+    desktop?.notify?.({ title: r.title, body: r.body, target: r.target, snooze: snoozable(r) })
   } else if (notifySupport === 'web' && Notification.permission === 'granted') {
     const n = new Notification(r.title, { body: r.body, tag: r.key, icon: './icons/icon-192.png' })
     n.onclick = () => {
@@ -98,7 +108,7 @@ export async function sendTestNotification() {
   if (notifySupport === 'native') {
     const { LocalNotifications } = await import('@capacitor/local-notifications')
     await LocalNotifications.schedule({
-      notifications: [{ id: 1, title: r.title, body: r.body, extra: { target: r.target }, schedule: { at: new Date(Date.now() + 1000) }, isExactNotification: false }],
+      notifications: [{ ...nativeNotification({ ...r, at: Date.now() + 1000 }, false), id: 1 }],
     })
     return
   }
@@ -119,7 +129,7 @@ function createTimerScheduler() {
     const now = Date.now()
     // 오늘 요약 시각이 지났는데 못 보냈으면(꺼져 있었거나 절전) 지금 보낸다 — 요약은 늦어도 쓸모 있음
     if (s.enabled && s.summary.enabled && now >= localTime(today(), s.summary.time)) await launchSummary(s)
-    const list = await computeReminders(s, now - LATE_LIMIT, now + TIMER_WINDOW)
+    const list = await upcoming(s, now - LATE_LIMIT, now + TIMER_WINDOW)
     for (const r of list) {
       if (wasFired(r.key)) continue
       timers.push(setTimeout(() => {
@@ -163,6 +173,29 @@ function nativeId(key: string): number {
   return (Math.abs(h) % 2_000_000_000) + 2
 }
 
+const ACTION_TYPE = 'reminder'
+
+const nativeNotification = (r: Reminder, exact: boolean) => ({
+  id: nativeId(r.key),
+  title: r.title,
+  body: r.body,
+  largeBody: r.body,
+  actionTypeId: ACTION_TYPE,
+  extra: { target: r.target, snooze: snoozable(r) },
+  schedule: { at: new Date(r.at), allowWhileIdle: true },
+  // 권한 없으면 설정 화면을 띄우지 않고 조용히 '대략적인 시각'으로
+  isExactNotification: exact,
+})
+
+/** 알림의 '다시 알림' 버튼: 안드로이드는 버튼을 누르면 앱이 열리므로, 예약하고 바로 내려간다 */
+async function snoozeNative(r: Snoozable, minutes: number) {
+  const { LocalNotifications } = await import('@capacitor/local-notifications')
+  const { App } = await import('@capacitor/app')
+  const later = addSnooze(r, minutes) // 먼저 적어 두어야 동시에 도는 재예약에서 빠지지 않는다
+  await LocalNotifications.schedule({ notifications: [nativeNotification(later, (await getExactAlarm()) === true)] })
+  await App.minimizeApp()
+}
+
 const SCHEDULED_KEY = 'omnia.notify.scheduled'
 
 function createNativeScheduler() {
@@ -172,7 +205,14 @@ function createNativeScheduler() {
     const { LocalNotifications } = await import('@capacitor/local-notifications')
     if (!listenerAdded) {
       listenerAdded = true
+      await LocalNotifications.registerActionTypes({ types: [{ id: ACTION_TYPE, actions: SNOOZE_ACTIONS.map(({ id, title }) => ({ id, title })) }] })
       await LocalNotifications.addListener('localNotificationActionPerformed', (e) => {
+        const action = SNOOZE_ACTIONS.find((a) => a.id === e.actionId)
+        const snooze = e.notification.extra?.snooze as Snoozable | undefined
+        if (action && snooze) {
+          void snoozeNative(snooze, action.minutes).catch((err) => console.warn('알림 미루기 실패', err))
+          return
+        }
         const target = e.notification.extra?.target as NavTarget | undefined
         if (target) navigate?.(target)
       })
@@ -184,21 +224,12 @@ function createNativeScheduler() {
     if ((await getPermission()) !== 'granted') return
     const exact = (await getExactAlarm()) === true
     const now = Date.now()
-    const list = (await computeReminders(s, now + 5_000, now + NATIVE_WINDOW))
+    const list = (await upcoming(s, now + 5_000, now + NATIVE_WINDOW))
       .filter((r) => !wasFired(r.key))
       .slice(0, NATIVE_MAX)
     if (!list.length) return
     await LocalNotifications.schedule({
-      notifications: list.map((r) => ({
-        id: nativeId(r.key),
-        title: r.title,
-        body: r.body,
-        largeBody: r.body,
-        extra: { target: r.target },
-        schedule: { at: new Date(r.at), allowWhileIdle: true },
-        // 권한 없으면 설정 화면을 띄우지 않고 조용히 '대략적인 시각'으로
-        isExactNotification: exact,
-      })),
+      notifications: list.map((r) => nativeNotification(r, exact)),
     })
     // 예약해 둔 요약 시각 기록 → 그 시각이 지난 뒤 앱을 켜면 이미 울린 것으로 보고 다시 띄우지 않음
     try {
@@ -225,7 +256,7 @@ function createNativeScheduler() {
     markFired(key) // 오늘 예약분은 다음 reschedule 에서 빠진다
     const { LocalNotifications } = await import('@capacitor/local-notifications')
     await LocalNotifications.schedule({
-      notifications: [{ id: nativeId(`${key}:launch`), title: r.title, body: r.body, largeBody: r.body, extra: { target: r.target }, schedule: { at: new Date(Date.now() + 1000) }, isExactNotification: false }],
+      notifications: [nativeNotification({ ...r, key: `${key}:launch`, at: Date.now() + 1000 }, false)],
     })
   }
 
@@ -254,6 +285,14 @@ export function startNotifier(go: Go): () => void {
     await scheduler.reschedule(getNotifySettings())
   })
 
+  // 데스크톱 토스트의 '다시 알림' 버튼
+  const offSnooze = desktop?.onSnooze?.((r, index) => {
+    const action = SNOOZE_ACTIONS[index]
+    if (!action) return
+    addSnooze(r as Snoozable, action.minutes)
+    refresh()
+  })
+
   const offData = subscribe(refresh)
   const offSettings = subscribeNotifySettings(refresh)
   // 날짜가 바뀌거나 절전에서 깨어났을 때 다시 계산
@@ -265,6 +304,7 @@ export function startNotifier(go: Go): () => void {
     clearTimeout(debounce)
     clearInterval(tick)
     offData()
+    offSnooze?.()
     offSettings()
     document.removeEventListener('visibilitychange', onVisible)
     scheduler.stop()

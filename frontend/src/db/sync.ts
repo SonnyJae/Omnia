@@ -4,6 +4,7 @@
 import { ApiError } from '../api/client'
 import { syncApi } from '../api/sync'
 import { canSync, loadSyncConfig, normalizeServerUrl, saveSyncConfig, type SyncConfig } from '../lib/syncConfig'
+import { syncPhotos } from './photoSync'
 import { applySyncResult, countPending, getMeta, getPending, resetForNewServer, subscribe } from './store'
 
 /** local: 동기화 꺼짐(이 기기 전용) */
@@ -82,6 +83,8 @@ export async function syncNow(): Promise<void> {
     // 동기화 도중 서버 설정이 바뀌었으면 이 응답은 버린다 (다른 서버의 데이터)
     if (state.config !== config) return
     await applySyncResult(pending, res)
+    // 사진은 실패해도 글 동기화에는 영향 없음 (사진 기능이 없는 예전 서버 포함) → 다음에 다시
+    await syncPhotos(config.serverUrl).catch((e) => console.warn('사진 동기화 실패', e))
     if (res.rejected.length) console.warn('서버에서 거부된 항목', res.rejected)
     setState({ status: 'idle', error: null, lastSyncedAt: await getMeta<string>('lastSyncedAt') })
   } catch (e) {

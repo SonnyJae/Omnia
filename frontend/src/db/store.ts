@@ -9,7 +9,9 @@ import { daysBetween, keepPattern, nextDue, normalizeRule, occurrencesBetween, u
 import { clearTasks, toggleTask } from '../lib/markdownTasks'
 import { forgetUndo, recordUndo, showUndo } from '../lib/undo'
 import { uuid } from '../lib/uuid'
+import { isPhotoId, photoIds, plainNote } from '../lib/photoText'
 import { getAll, getOne, promisify, transaction } from './idb'
+import { deletePhotos, fromBase64, listPhotos, savePhotos, toBase64 } from './photos'
 
 type ItemOf<K extends Kind> = SyncItems[K][number]
 type Meta = 'id' | 'deleted' | 'createdAt' | 'editedAt' | 'updatedAt'
@@ -419,6 +421,21 @@ export const toggleNotePin = async (id: string) => {
 }
 export const deleteNote = (id: string) => remove('notes', id)
 
+/** 메모(휴지통 포함)에 쓰인 사진 id */
+export async function listPhotoRefs(): Promise<string[]> {
+  return [...new Set((await getAll<Note>('notes')).flatMap((n) => photoIds(n.content)))]
+}
+
+/** 동기화로 사진을 받았을 때 화면 갱신 */
+export const photosChanged = () => notify(false)
+
+/** 어느 메모에도 없는 사진 지우기. 쓰는 중인 메모의 사진일 수 있어 keepMs 안에 넣은 것은 둔다 */
+export async function cleanPhotos(keepMs = 86_400_000) {
+  const used = new Set(await listPhotoRefs())
+  const before = Date.now() - keepMs
+  await deletePhotos((await listPhotos()).filter((p) => !used.has(p.id) && p.savedAt < before).map((p) => p.id))
+}
+
 // ─── 캘린더 ─────────────────────────────────────────────────
 
 export interface CalendarData {
@@ -571,7 +588,7 @@ export interface TrashItem {
 
 const trashTitle = (kind: Kind, x: Record<string, unknown>): string => {
   if (kind === 'notes') {
-    const t = (x.title as string | null) || ((x.content as string | null) ?? '').split('\n')[0]
+    const t = (x.title as string | null) || plainNote(x.content as string | null).split('\n')[0]
     return t.slice(0, 80) || '(빈 메모)'
   }
   return String(x.title ?? '')
@@ -611,13 +628,17 @@ const BLANK: { [K in Kind]: Omit<ItemOf<K>, Meta> } = {
 /** 휴지통에서 완전히 삭제 (되돌릴 수 없음) */
 export async function purge(items: Pick<TrashItem, 'kind' | 'id'>[]) {
   const t = now()
+  const photos = new Set<string>()
   await transaction(KINDS, 'readwrite', async (tx) => {
     for (const { kind, id } of items) {
       const store = tx.objectStore(kind)
       const cur = await promisify(store.get(id) as IDBRequest<Local<ItemOf<typeof kind>> | undefined>)
+      if (cur?.deleted && 'content' in cur) photoIds(cur.content).forEach((p) => photos.add(p))
       if (cur?.deleted) await promisify(store.put({ ...cur, ...BLANK[kind], editedAt: t, dirty: 1 }))
     }
   })
+  for (const id of await listPhotoRefs()) photos.delete(id) // 다른 메모에도 있는 사진은 남긴다
+  await deletePhotos([...photos])
   forgetUndo(items.map((x) => x.id))
   notify(true)
 }
@@ -653,7 +674,7 @@ export async function searchAll(query: string): Promise<SearchResult> {
       .filter((s) => hit(s.title, s.location, s.memo))
       .sort((a, b) => b.startAt.localeCompare(a.startAt))
       .slice(0, SEARCH_LIMIT),
-    notes: notes.filter((n) => hit(n.title, n.content, ...n.tags)).slice(0, SEARCH_LIMIT),
+    notes: notes.filter((n) => hit(n.title, plainNote(n.content), ...n.tags)).slice(0, SEARCH_LIMIT),
   }
 }
 
@@ -739,6 +760,8 @@ export interface Backup extends SyncItems {
   /** v1: 할 일·일정, v2: + 업무 지시·메모 */
   version: 2
   exportedAt: string
+  /** 메모 사진 (JPEG, base64). 사진 기능 이전 백업에는 없음 */
+  photos?: { id: string; data: string }[]
 }
 
 /** 삭제된 항목도 포함 (불러올 때 삭제 사실도 합쳐지도록) */
@@ -748,7 +771,10 @@ export async function exportAll(): Promise<Backup> {
     const all = await getAll<Local<ItemOf<typeof kind>>>(kind)
     ;(items[kind] as ItemOf<typeof kind>[]) = all.map((x) => strip<ItemOf<typeof kind>>(x))
   }))
-  return { app: 'omnia', version: 2, exportedAt: now(), ...items }
+  const used = new Set(await listPhotoRefs())
+  const photos: Backup['photos'] = []
+  for (const p of await listPhotos()) if (used.has(p.id)) photos.push({ id: p.id, data: await toBase64(p.blob) })
+  return { app: 'omnia', version: 2, exportedAt: now(), ...items, photos }
 }
 
 export interface ImportResult {
@@ -786,6 +812,10 @@ export async function importAll(data: unknown): Promise<ImportResult> {
     throw new Error('Omnia 백업 파일이 아닙니다.')
   }
   const result: ImportResult = { added: 0, updated: 0, skipped: 0 }
+  const photos = (data as { photos?: unknown }).photos
+  if (Array.isArray(photos)) {
+    await savePhotos(photos.filter((p) => p && isPhotoId(p.id) && isStr(p.data)).map((p) => ({ id: p.id, blob: fromBase64(p.data) })))
+  }
 
   await transaction(KINDS, 'readwrite', async (tx) => {
     for (const kind of KINDS) {

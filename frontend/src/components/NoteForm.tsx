@@ -82,6 +82,7 @@ export default function NoteForm({ initial, allTags, defaultTags = [], submitLab
         value={form.content ?? ''}
         onChange={(content) => set({ content })}
         placeholder="메모를 적어 보세요"
+        allowPhotos
         rows={onCancel ? 8 : 3}
         autoFocus={Boolean(onCancel)}
       />

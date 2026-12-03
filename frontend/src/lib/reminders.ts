@@ -10,6 +10,8 @@ export interface Reminder {
   /** 알릴 시각 (ms) */
   at: number
   title: string
+  /** 미뤘다가 다시 알릴 때의 제목 ('10분 후'가 틀린 말이 되므로) */
+  laterTitle?: string
   body: string
   /** 눌렀을 때 이동할 화면 */
   target: NavTarget
@@ -88,6 +90,7 @@ export async function computeReminders(s: NotifySettings, from: number, to: numb
         key: `sch:${x.id}:${x.startAt}`,
         at: start - lead * 60_000,
         title: lead ? `${lead}분 후 일정: ${x.title}` : `일정 시작: ${x.title}`,
+        laterTitle: `일정: ${x.title}`,
         body: [`${timePart(x.startAt)}~${timePart(x.endAt)}`, x.location && `📍 ${x.location}`].filter(Boolean).join('  '),
         target: { tab: 'schedule', date: datePart(x.startAt), id: x.id },
       })
@@ -103,6 +106,7 @@ export async function computeReminders(s: NotifySettings, from: number, to: numb
         key: `asg:${a.id}:${a.dueDate}T${a.dueTime.slice(0, 5)}`,
         at: due - lead * 60_000,
         title: lead ? `업무 마감 ${lead}분 전: ${a.title}` : `업무 마감: ${a.title}`,
+        laterTitle: `업무 마감: ${a.title}`,
         body: `👤 ${a.requester} · ${a.dueTime.slice(0, 5)} 마감`,
         target: { tab: 'assignment', id: a.id },
       })

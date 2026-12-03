@@ -13,6 +13,12 @@ contextBridge.exposeInMainWorld('omniaDesktop', {
     ipcRenderer.on('omnia:navigate', listener)
     return () => ipcRenderer.removeListener('omnia:navigate', listener)
   },
+  /** 토스트의 '다시 알림' 버튼 → 해제 함수 */
+  onSnooze: (fn) => {
+    const listener = (_event, snooze, index) => fn(snooze, index)
+    ipcRenderer.on('omnia:snooze', listener)
+    return () => ipcRenderer.removeListener('omnia:snooze', listener)
+  },
   /** 로그인할 때 자동 실행 (트레이로 시작) */
   getAutoLaunch: () => ipcRenderer.invoke('omnia:auto-launch:get'),
   setAutoLaunch: (on) => ipcRenderer.invoke('omnia:auto-launch:set', on),

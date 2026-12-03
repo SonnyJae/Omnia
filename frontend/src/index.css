@@ -363,6 +363,14 @@ button.badge.progress { background: transparent; min-height: 0; }
 /* 항목 안 태그 */
 .item-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 button.tag { border: none; cursor: pointer; font: inherit; font-size: 0.78rem; }
+/* 메모 사진 */
+.md img[data-photo] { display: block; max-height: 70vh; border-radius: 8px; margin: 6px 0; }
+.note-preview img[data-photo] { width: 100%; max-height: 180px; object-fit: cover; }
+.photo-strip { display: flex; flex-wrap: wrap; gap: 8px; }
+.photo-thumb { position: relative; width: 84px; height: 84px; border: 1px solid var(--border); border-radius: 8px; display: grid; place-items: center; }
+.photo-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 7px; }
+.photo-thumb button { position: absolute; top: -6px; right: -6px; width: 26px; height: 26px; min-width: 0; min-height: 0; padding: 0; border-radius: 50%; background: #2b2b2b; color: #fff; font-size: 0.75rem; }
+
 /* 빠른 메모 창 (데스크톱) */
 .quick-note { box-sizing: border-box; height: 100vh; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
 .quick-note textarea { flex: 1; resize: none; font-size: 1rem; }

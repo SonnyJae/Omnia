@@ -1,8 +1,9 @@
 import type { Note } from '../api/note'
 import { linkKey, type LinkKind, type LinkTarget } from '../db/store'
 import type { Go } from '../lib/nav'
+import { plainNote } from '../lib/photoText'
 
-const noteLabel = (n: Note) => n.title || (n.content ?? '').split('\n')[0].slice(0, 60) || '(빈 메모)'
+const noteLabel = (n: Note) => n.title || plainNote(n.content).split('\n')[0].slice(0, 60) || '(빈 메모)'
 
 /** 업무·일정 상세 안: 연결된 메모 목록 + 새 메모 쓰기 */
 export function LinkedNotes({ kind, id, title, notes, go }: {

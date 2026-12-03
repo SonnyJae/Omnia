@@ -233,10 +233,14 @@ async function showTrayHintOnce() {
 
 // ─── 알림 (Windows 토스트) ─────────────────────────────────
 
-/** @param {{ title: string, body: string, target?: unknown }} p */
-function notify({ title, body, target }) {
+/** 알림 버튼 (순서는 화면 쪽 lib/snooze.ts 와 같게) */
+const SNOOZE_BUTTONS = ['10분 뒤 다시', '1시간 뒤 다시']
+
+/** @param {{ title: string, body: string, target?: unknown, snooze?: unknown }} p */
+function notify({ title, body, target, snooze }) {
   if (!Notification.isSupported()) return
-  const n = new Notification({ title, body, icon: ICON })
+  const actions = snooze ? SNOOZE_BUTTONS.map((text) => ({ type: 'button', text })) : []
+  const n = new Notification({ title, body, icon: ICON, actions })
   shownNotifications.add(n)
   const forget = () => shownNotifications.delete(n)
   n.on('click', () => {
@@ -244,14 +248,19 @@ function notify({ title, body, target }) {
     if (target) win?.webContents.send('omnia:navigate', target)
     forget()
   })
-  n.on('close', forget)
+  n.on('action', ({ actionIndex }) => {
+    win?.webContents.send('omnia:snooze', snooze, actionIndex)
+    forget()
+  })
+  // 시간이 지나 알림 센터로 들어간 것은 나중에 누를 수 있으니 계속 기억
+  n.on('close', ({ reason }) => { if (reason !== 'timedOut') forget() })
   n.on('failed', forget)
   n.show()
 }
 
 ipcMain.on('omnia:notify', (_event, p) => {
   if (!p || typeof p.title !== 'string' || typeof p.body !== 'string') return
-  notify({ title: p.title.slice(0, 200), body: p.body.slice(0, 1000), target: p.target })
+  notify({ title: p.title.slice(0, 200), body: p.body.slice(0, 1000), target: p.target, snooze: p.snooze })
 })
 ipcMain.handle('omnia:auto-launch:get', () => getAutoLaunch())
 ipcMain.handle('omnia:auto-launch:set', (_event, on) => setAutoLaunch(on))

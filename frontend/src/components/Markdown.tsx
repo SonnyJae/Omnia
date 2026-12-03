@@ -1,8 +1,20 @@
 import DOMPurify from 'dompurify'
 import { marked } from 'marked'
-import { useMemo, type MouseEvent } from 'react'
+import { useEffect, useMemo, useRef, type MouseEvent } from 'react'
+import { photoUrl } from '../db/photos'
+import { subscribe } from '../db/store'
+import { photoIds } from '../lib/photoText'
 
 marked.setOptions({ gfm: true, breaks: true })
+// 메모 사진은 이 기기에 저장된 그림으로 (아래 useEffect 가 채운다)
+marked.use({
+  renderer: {
+    image({ href }) {
+      const [id] = photoIds(`(${href})`)
+      return id ? `<img data-photo="${id}" alt="사진">` : false
+    },
+  },
+})
 
 // 링크는 새 탭으로, 원래 페이지에 접근하지 못하게
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
@@ -32,6 +44,19 @@ export default function Markdown({ text, className = '', onToggleTask }: Props) 
     return interactive ? clean.replace(/<input([^>]*?)\sdisabled(="")?/g, '<input$1') : clean
   }, [text, interactive])
 
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const imgs = [...(box.current?.querySelectorAll<HTMLImageElement>('img[data-photo]') ?? [])]
+    if (!imgs.length) return
+    const load = () => imgs.filter((img) => !img.src).forEach(async (img) => {
+      const url = await photoUrl(img.dataset.photo!)
+      if (url) img.src = url
+      else img.alt = '📷 아직 받지 못한 사진'
+    })
+    load()
+    return subscribe(load) // 동기화로 나중에 도착하면 채운다
+  }, [html])
+
   if (!html) return null
 
   const onClick = (e: MouseEvent<HTMLDivElement>) => {
@@ -53,6 +78,7 @@ export default function Markdown({ text, className = '', onToggleTask }: Props) 
 
   return (
     <div
+      ref={box}
       className={`md ${interactive ? 'md-interactive' : ''} ${className}`}
       onClick={interactive ? onClick : undefined}
       dangerouslySetInnerHTML={{ __html: html }}

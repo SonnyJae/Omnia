@@ -3,6 +3,7 @@ import { STATUS_LABEL } from '../api/assignment'
 import { scheduleDay, searchAll, type SearchResult } from '../db/store'
 import { formatDayTitle, timePart } from '../lib/date'
 import type { Go } from '../lib/nav'
+import { plainNote } from '../lib/photoText'
 
 interface Props {
   go: Go
@@ -173,7 +174,7 @@ export default function SearchView({ go, query, onQuery: setQuery }: Props) {
               () => go({ tab: 'note', id: n.id }),
               <>{n.pinned && '📌 '}{highlight(n.title || '(제목 없음)', query)}</>,
               n.tags.length ? n.tags.map((t) => `#${t}`).join(' ') : '태그 없음',
-              snippet(n.content, query),
+              snippet(plainNote(n.content), query),
             ))}
           </Group>
         </>

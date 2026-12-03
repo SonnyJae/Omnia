@@ -8,6 +8,7 @@ import { addDays, datePart, formatDayTitle, timePart, today as todayStr, weekSta
 import { dueLabel, isOverdue } from '../lib/due'
 import { holidayName } from '../lib/holidays'
 import type { Go } from '../lib/nav'
+import { plainNote } from '../lib/photoText'
 import ItemViewer, { type ViewTarget } from './ItemViewer'
 import StatusSelect from './StatusSelect'
 import WelcomeCard from './WelcomeCard'
@@ -252,7 +253,7 @@ export default function TodayView({ run, go }: Props) {
           <div className="chips">
             {data.pinnedNotes.map((n) => (
               <button key={n.id} className="chip" onClick={() => go({ tab: 'note', id: n.id })}>
-                {n.title || (n.content ?? '').split('\n')[0].replace(/^#+\s*/, '').slice(0, 30) || '(빈 메모)'}
+                {n.title || plainNote(n.content).split('\n')[0].replace(/^#+\s*/, '').slice(0, 30) || '(빈 메모)'}
               </button>
             ))}
           </div>
