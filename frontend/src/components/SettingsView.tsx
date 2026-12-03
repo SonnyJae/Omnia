@@ -4,6 +4,7 @@ import { useRef, useState, useSyncExternalStore, type ChangeEvent, type FormEven
 const SECTIONS: { id: string; label: string; desktopOnly?: boolean }[] = [
   { id: 'set-theme', label: '테마' },
   { id: 'set-notify', label: '알림' },
+  { id: 'set-quick', label: '빠른 메모', desktopOnly: true },
   { id: 'set-sync', label: '동기화' },
   { id: 'set-backup', label: '자동 백업', desktopOnly: true },
   { id: 'set-archive', label: '보관함' },
@@ -23,6 +24,7 @@ import AutoBackupCard from './AutoBackupCard'
 import { getArchiveDays, setArchiveDays, subscribeArchive } from '../lib/archive'
 import NotifySettingsCard from './NotifySettingsCard'
 import NumberInput from './NumberInput'
+import QuickNoteCard from './QuickNoteCard'
 
 // 안드로이드 파일 선택기는 .json 을 다른 형식으로 인식해 회색 처리하는 경우가 있어 앱에서는 거르지 않음
 const jsonAccept = isNative ? undefined : 'application/json,.json'
@@ -112,6 +114,7 @@ export default function SettingsView({ run, go }: Props) {
       </section>
 
       <NotifySettingsCard run={run} />
+      {isDesktop && <QuickNoteCard run={run} />}
 
       <section className="card" id="set-sync">
         <h2>동기화</h2>

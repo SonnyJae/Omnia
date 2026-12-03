@@ -1,3 +1,10 @@
+/** 빠른 메모 단축키 ('' = 사용 안 함). ok=false: 다른 프로그램이 이미 쓰는 키 */
+export interface QuickShortcut {
+  shortcut: string
+  ok: boolean
+  options: string[]
+}
+
 /** 설치형 데스크톱 앱(Electron)의 preload 가 넣어 주는 기능 */
 interface OmniaDesktop {
   isDesktop: true
@@ -10,6 +17,9 @@ interface OmniaDesktop {
   /** 로그인할 때 자동 실행 (트레이로 숨긴 채 시작) */
   getAutoLaunch?(): Promise<boolean>
   setAutoLaunch?(on: boolean): Promise<boolean>
+  /** 빠른 메모 단축키 */
+  getQuickShortcut?(): Promise<QuickShortcut>
+  setQuickShortcut?(shortcut: string): Promise<QuickShortcut>
   /** 자동 백업: 폴더(빈 값 = 기본 폴더)에 백업 파일을 쓰고 최근 keep 개만 남김 → 저장 경로 */
   writeBackup?(p: { content: string; folder: string; keep: number }): Promise<string>
   /** 기본 백업 폴더 경로 (문서\Omnia 백업) */

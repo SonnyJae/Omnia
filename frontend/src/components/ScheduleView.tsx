@@ -8,11 +8,12 @@ import {
   createSchedule, deleteSchedule, deleteScheduleOccurrence, listCalendar, moveAssignmentDue, moveSchedule, moveTodoDue,
   listNotes, setAssignmentStatus, toggleTodo,
 } from '../db/store'
-import { WEEKDAYS, addDays, datePart, formatDayTitle, monthGrid, sundayOf, today } from '../lib/date'
+import { WEEKDAYS, addDays, datePart, formatDayTitle, monthGrid, today } from '../lib/date'
 import type { Go } from '../lib/nav'
 import { isOverdue } from '../lib/due'
 import { holidayName } from '../lib/holidays'
 import { useToday } from '../lib/useToday'
+import { useWeekSpan, weekDays } from '../lib/weekSpan'
 import { DragHandle, DraggableChip, DroppableDay, type DragItem } from './CalendarDnd'
 import { CalendarAgenda, CalendarWeek } from './CalendarViews'
 import type { DetailMode } from './ItemDetail'
@@ -151,6 +152,8 @@ export default function ScheduleView({ run, go, initialDate, focusId }: Props) {
     })
   }
 
+  const span = useWeekSpan()
+  const week = weekDays(selected, span)
   const todayStr = today()
   const daySchedules = schedules.filter((s) => covers(s, selected))
   const dayAssignments = assignments.filter((a) => a.dueDate === selected)
@@ -175,9 +178,9 @@ export default function ScheduleView({ run, go, initialDate, focusId }: Props) {
           )}
           {mode === 'week' && (
             <>
-              <button className="ghost small" onClick={() => selectDay(addDays(selected, -7))} aria-label="이전 주">‹</button>
-              <strong>{md(sundayOf(selected))} ~ {md(addDays(sundayOf(selected), 6))}</strong>
-              <button className="ghost small" onClick={() => selectDay(addDays(selected, 7))} aria-label="다음 주">›</button>
+              <button className="ghost small" onClick={() => selectDay(addDays(selected, -span))} aria-label={span === 7 ? '이전 주' : `${span}일 전`}>‹</button>
+              <strong>{md(week[0])} ~ {md(week[span - 1])}</strong>
+              <button className="ghost small" onClick={() => selectDay(addDays(selected, span))} aria-label={span === 7 ? '다음 주' : `${span}일 뒤`}>›</button>
             </>
           )}
           {mode === 'list' && (

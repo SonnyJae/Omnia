@@ -2,14 +2,18 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
+import QuickNote from './components/QuickNote'
 import { isDesktop, isNative } from './lib/platform'
 import { initTheme } from './lib/theme'
 
 initTheme()
 
+// 데스크톱 빠른 메모 창은 같은 화면 파일을 ?quick 으로 연다
+const quick = new URLSearchParams(location.search).has('quick')
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    {quick ? <QuickNote /> : <App />}
   </StrictMode>,
 )
 

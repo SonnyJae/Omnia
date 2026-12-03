@@ -3,7 +3,7 @@
 // - 데이터는 이 PC의 앱 전용 저장소(IndexedDB)에 저장, 서버 동기화는 설정에서 켜고 끈다
 // - 창을 닫아도 트레이에 남아 알림(Windows 토스트)을 보낸다. 완전히 끄려면 트레이 메뉴 → 종료
 const {
-  app, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, ipcMain, nativeImage, nativeTheme, net, protocol, screen, shell,
+  app, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, globalShortcut, ipcMain, nativeImage, nativeTheme, net, protocol, screen, shell,
 } = require('electron')
 const { readFileSync, writeFileSync } = require('node:fs')
 const fs = require('node:fs/promises')
@@ -109,7 +109,7 @@ function showContextMenu(_event, { isEditable, editFlags, selectionText, linkURL
   } else if (selectionText.trim()) {
     items.push({ label: '복사', role: 'copy' })
   }
-  if (items.length && win) Menu.buildFromTemplate(items).popup({ window: win })
+  if (items.length) Menu.buildFromTemplate(items).popup()
 }
 
 function createWindow() {
@@ -196,6 +196,7 @@ function refreshTrayMenu() {
   if (!tray) return
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Omnia 열기', click: showWindow },
+    { label: '빠른 메모', click: showQuickNote },
     { type: 'separator' },
     {
       label: '로그인할 때 자동 실행',
@@ -254,6 +255,77 @@ ipcMain.on('omnia:notify', (_event, p) => {
 })
 ipcMain.handle('omnia:auto-launch:get', () => getAutoLaunch())
 ipcMain.handle('omnia:auto-launch:set', (_event, on) => setAutoLaunch(on))
+
+// ─── 빠른 메모 (전역 단축키) ────────────────────────────────
+
+const QUICK_SHORTCUTS = ['Control+Alt+M', 'Control+Alt+N', 'Control+Shift+Space']
+const quickFile = () => path.join(app.getPath('userData'), 'quick-note.json')
+/** @type {BrowserWindow | null} */
+let quickWin = null
+let quick = { shortcut: QUICK_SHORTCUTS[0], ok: true }
+
+/** 지금 쓰는 화면 가운데에 작은 메모 창 (이미 떠 있으면 앞으로) */
+function showQuickNote() {
+  if (quickWin) {
+    quickWin.show()
+    quickWin.focus()
+    return
+  }
+  const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+  const width = 460
+  const height = 280
+  quickWin = new BrowserWindow({
+    width,
+    height,
+    x: Math.round(workArea.x + (workArea.width - width) / 2),
+    y: Math.round(workArea.y + (workArea.height - height) / 3),
+    title: '빠른 메모',
+    icon: ICON,
+    show: false,
+    alwaysOnTop: true,
+    minimizable: false,
+    maximizable: false,
+    autoHideMenuBar: true,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1a1a1a' : '#f6f5f2',
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
+  })
+  quickWin.on('page-title-updated', (event) => event.preventDefault())
+  quickWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  quickWin.webContents.on('will-navigate', (event) => event.preventDefault())
+  quickWin.webContents.on('context-menu', showContextMenu)
+  quickWin.once('ready-to-show', () => {
+    quickWin?.show()
+    quickWin?.focus()
+  })
+  quickWin.on('closed', () => { quickWin = null })
+  void quickWin.loadURL(`${APP_URL}?quick`)
+}
+
+function registerQuick(shortcut) {
+  if (quick.shortcut && quick.ok) globalShortcut.unregister(quick.shortcut)
+  quick = { shortcut, ok: shortcut === '' || globalShortcut.register(shortcut, showQuickNote) }
+}
+
+function initQuickShortcut() {
+  let shortcut = QUICK_SHORTCUTS[0]
+  try {
+    const saved = JSON.parse(readFileSync(quickFile(), 'utf8')).shortcut
+    if (saved === '' || QUICK_SHORTCUTS.includes(saved)) shortcut = saved
+  } catch {
+    // 처음 실행 → 기본 단축키
+  }
+  quick = { shortcut: '', ok: true }
+  registerQuick(shortcut)
+}
+
+const quickState = () => ({ ...quick, options: QUICK_SHORTCUTS })
+ipcMain.handle('omnia:quick:get', quickState)
+ipcMain.handle('omnia:quick:set', (_event, shortcut) => {
+  if (shortcut !== '' && !QUICK_SHORTCUTS.includes(shortcut)) throw new Error('잘못된 요청')
+  registerQuick(shortcut)
+  writeFileSync(quickFile(), JSON.stringify({ shortcut }))
+  return quickState()
+})
 
 // ─── 자동 백업 ─────────────────────────────────────────────
 
@@ -317,7 +389,10 @@ app.on('before-quit', () => { quitting = true })
 app.whenReady().then(() => {
   protocol.handle(SCHEME, serveFile)
   const w = createWindow()
-  if (!process.env.OMNIA_SMOKE_TEST) createTray()
+  if (!process.env.OMNIA_SMOKE_TEST) {
+    createTray()
+    initQuickShortcut()
+  }
   if (process.env.OMNIA_SMOKE_TEST) runSmokeTest(w)
 })
 

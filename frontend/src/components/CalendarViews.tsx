@@ -1,9 +1,10 @@
 // 캘린더 주간 보기(시간대 격자) · 목록 보기(앞으로의 일정). 월간 보기는 ScheduleView 안에 있다.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { ScheduleOccurrence } from '../api/schedule'
 import { useCalendar } from '../db/hooks'
-import { WEEKDAYS, addDays, datePart, formatDayTitle, sundayOf, timePart, today } from '../lib/date'
+import { WEEKDAYS, addDays, datePart, formatDayTitle, timePart, today } from '../lib/date'
 import { holidayName } from '../lib/holidays'
+import { useWeekSpan, weekDays } from '../lib/weekSpan'
 
 interface ViewProps {
   selected: string
@@ -57,9 +58,8 @@ function layout(events: ScheduleOccurrence[]) {
 
 /** 주간 보기: 위에는 하루 종일·여러 날 일정과 기한, 아래는 시간대 격자 */
 export function CalendarWeek({ selected, onSelect, onOpen, onSlot }: ViewProps) {
-  const start = sundayOf(selected)
-  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i))
-  const data = useCalendar(start, addDays(start, 6))
+  const days = weekDays(selected, useWeekSpan())
+  const data = useCalendar(days[0], days[days.length - 1])
   const scroller = useRef<HTMLDivElement>(null)
   const todayStr = today()
   const [now, setNow] = useState(() => new Date())
@@ -74,19 +74,20 @@ export function CalendarWeek({ selected, onSelect, onOpen, onSlot }: ViewProps) 
   const nowMin = now.getHours() * 60 + now.getMinutes()
 
   return (
-    <div className="week">
+    <div className="week" style={{ '--days': days.length } as CSSProperties}>
       <div className="week-head">
         <div className="week-gutter" />
-        {days.map((d, i) => {
+        {days.map((d) => {
           const h = holidayName(d)
+          const wd = new Date(`${d}T00:00`).getDay()
           return (
             <button
               key={d}
-              className={`week-day ${d === selected ? 'selected' : ''} ${d === todayStr ? 'today' : ''} ${i === 0 || h ? 'sun' : i === 6 ? 'sat' : ''}`}
+              className={`week-day ${d === selected ? 'selected' : ''} ${d === todayStr ? 'today' : ''} ${wd === 0 || h ? 'sun' : wd === 6 ? 'sat' : ''}`}
               onClick={() => onSelect(d)}
               title={h ?? undefined}
             >
-              <span className="week-wd">{WEEKDAYS[i]}</span>
+              <span className="week-wd">{WEEKDAYS[wd]}</span>
               <span className="week-date">{Number(d.slice(8))}</span>
             </button>
           )

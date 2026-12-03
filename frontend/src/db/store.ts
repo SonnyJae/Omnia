@@ -28,8 +28,17 @@ export function subscribe(fn: Listener): () => void {
   return () => listeners.delete(fn)
 }
 
-function notify(local: boolean) {
+function emit(local: boolean) {
   listeners.forEach((fn) => fn(local))
+}
+
+// 다른 창(빠른 메모, 브라우저 탭)에서 바꾼 내용도 바로 보이게
+const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('omnia')
+if (channel) channel.onmessage = (e) => emit(e.data === true)
+
+function notify(local: boolean) {
+  emit(local)
+  channel?.postMessage(local)
 }
 
 // ─── 공통 CRUD ─────────────────────────────────────────────

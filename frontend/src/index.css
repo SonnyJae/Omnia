@@ -293,7 +293,9 @@ button.badge.progress { background: transparent; min-height: 0; }
 
 /* 캘린더 주간 보기 */
 .week { display: flex; flex-direction: column; font-size: 0.85rem; }
-.week-head, .week-allday { display: grid; grid-template-columns: 40px repeat(7, 1fr); }
+.week-head, .week-allday { display: grid; grid-template-columns: 40px repeat(var(--days), minmax(0, 1fr)); }
+/* 아래 격자의 스크롤바 폭만큼 비워 세로줄을 맞춘다 */
+.week-head, .week-allday { overflow: hidden; scrollbar-gutter: stable; }
 .week-gutter { position: relative; }
 .week-day { background: none; border: none; border-radius: 8px; padding: 4px 0; display: flex; flex-direction: column; align-items: center; color: var(--text); cursor: pointer; }
 .week-day.selected { background: color-mix(in srgb, var(--accent) 10%, transparent); }
@@ -308,7 +310,7 @@ button.badge.progress { background: transparent; min-height: 0; }
 .week-allday-cell.selected, .week-col.selected { background: color-mix(in srgb, var(--accent) 5%, transparent); }
 .cal-chip.holiday { background: transparent; color: var(--sun); font-weight: 600; padding-left: 2px; }
 .week-scroll { height: 520px; overflow-y: auto; position: relative; }
-.week-grid { display: grid; grid-template-columns: 40px repeat(7, 1fr); position: relative; }
+.week-grid { display: grid; grid-template-columns: 40px repeat(var(--days), minmax(0, 1fr)); position: relative; }
 .week-hour { position: absolute; right: 6px; transform: translateY(-50%); font-size: 0.7rem; color: var(--muted); }
 .week-col { position: relative; border-left: 1px solid var(--border); cursor: pointer; }
 .week-line { position: absolute; left: 0; right: 0; border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent); }
@@ -361,6 +363,10 @@ button.badge.progress { background: transparent; min-height: 0; }
 /* 항목 안 태그 */
 .item-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 button.tag { border: none; cursor: pointer; font: inherit; font-size: 0.78rem; }
+/* 빠른 메모 창 (데스크톱) */
+.quick-note { box-sizing: border-box; height: 100vh; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.quick-note textarea { flex: 1; resize: none; font-size: 1rem; }
+
 /* 실행 취소 안내 */
 .undo-toast {
   position: fixed; left: 50%; transform: translateX(-50%); bottom: 24px; z-index: 50;
