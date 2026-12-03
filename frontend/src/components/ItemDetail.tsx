@@ -7,7 +7,7 @@ import type { ScheduleOccurrence } from '../api/schedule'
 import { useLiveQuery } from '../db/hooks'
 import {
   deleteAssignment, deleteSchedule, deleteScheduleOccurrence, deleteTodo, getScheduleOccurrence, moveTodoDue, setAssignmentStatus,
-  toggleChecklistItem, toggleMemoTask, toggleTodo, updateAssignment, updateSchedule, updateTodo,
+  toggleChecklistItem, toggleMemoTask, toggleTodo, updateAssignment, updateSchedule, updateScheduleOccurrence, updateTodo,
 } from '../db/store'
 import { addDays, datePart, formatDayTitle, timePart, today, weekStart } from '../lib/date'
 import { dueLabel, isOverdue } from '../lib/due'
@@ -240,7 +240,7 @@ function scheduleWhen(s: ScheduleOccurrence) {
 }
 
 /**
- * 일정 상세. 반복 일정이면 누른 그 회차를 보여 주고, 수정은 반복 전체(원본)를 고친다.
+ * 일정 상세. 반복 일정이면 누른 그 회차를 보여 주고, 수정할 때 '이 날만'인지 '반복 전체'인지 고른다.
  * 데이터가 바뀌면(수정·동기화) 다시 읽는다.
  */
 export function ScheduleDetail({ id, occurrence, day, mode, setMode, onClose, run, go, notes }: {
@@ -257,25 +257,58 @@ export function ScheduleDetail({ id, occurrence, day, mode, setMode, onClose, ru
 }) {
   const s = useLiveQuery(useCallback(() => getScheduleOccurrence(id, occurrence), [id, occurrence]))
   const [confirming, setConfirming] = useState(false)
+  const [scope, setScope] = useState<'one' | 'all' | null>(null)
+  const stopEdit = () => {
+    setScope(null)
+    setMode('view')
+  }
   if (s === undefined) return null // 읽는 중
   if (s === null) return null // 지워졌거나 회차가 빠짐 → 창을 그리지 않음
   const series = s.series
   const rule = normalizeRule((series ?? s).recurrence)
   const startDay = datePart((series ?? s).startAt)
+  const occ = rule ? s.occurrence : undefined
 
   return (
-    <Modal label={s.title} onClose={mode === 'edit' ? () => setMode('view') : onClose}>
-      {mode === 'edit' ? (
-        <Shell title={rule ? '반복 일정 수정' : '일정 수정'}>
+    <Modal label={s.title} onClose={mode === 'edit' ? stopEdit : onClose}>
+      {mode === 'edit' && occ && !scope ? (
+        <Shell title="무엇을 수정할까요?">
+          <div className="edit-scope">
+            <button type="button" className="ghost" autoFocus onClick={() => setScope('one')}>
+              <b>이 날만</b>
+              <span className="muted small-text">{formatDayTitle(occ)} 일정만 바뀌어요</span>
+            </button>
+            <button type="button" className="ghost" onClick={() => setScope('all')}>
+              <b>반복 전체</b>
+              <span className="muted small-text">지난 일정과 앞으로의 일정이 모두 바뀌어요</span>
+            </button>
+          </div>
+        </Shell>
+      ) : mode === 'edit' && occ && scope === 'one' ? (
+        <Shell title={`${formatDayTitle(occ)} 일정만 수정`}>
+          <ScheduleForm
+            single
+            initial={{ ...s, recurrence: null }}
+            defaultDate={day}
+            submitLabel="저장"
+            onSubmit={async (input) => {
+              await run(() => updateScheduleOccurrence(id, occ, input))
+              onClose() // 이 날은 반복에서 빠져 새 일정이 됐다
+            }}
+            onCancel={stopEdit}
+          />
+        </Shell>
+      ) : mode === 'edit' ? (
+        <Shell title={rule ? '반복 일정 전체 수정' : '일정 수정'}>
           <ScheduleForm
             initial={series ?? s}
             defaultDate={day}
             submitLabel="저장"
             onSubmit={async (input) => {
               await run(() => updateSchedule(id, input))
-              setMode('view')
+              stopEdit()
             }}
-            onCancel={() => setMode('view')}
+            onCancel={stopEdit}
           />
         </Shell>
       ) : (

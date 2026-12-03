@@ -224,6 +224,24 @@ export async function deleteScheduleOccurrence(id: string, date: string) {
   showUndo(`${date.slice(5).replace('-', '/')} 일정만 삭제했어요`, () => patch('schedules', id, { recurrence: rule }))
 }
 
+/** 반복 일정의 한 회차만 따로 떼어 내기: 그 날은 반복에서 건너뛰고 일반 일정으로 하나 만든다 */
+async function detachOccurrence(series: Schedule, occurrence: string, input: ScheduleInput, message: string) {
+  const rule = normalizeRule(series.recurrence)
+  if (!rule) return
+  const copy = await create('schedules', { ...input, recurrence: null })
+  await patch('schedules', series.id, { recurrence: { ...rule, except: [...new Set([...rule.except, occurrence])].sort() } })
+  showUndo(message, async () => {
+    await patch('schedules', copy, { deleted: true })
+    await patch('schedules', series.id, { recurrence: rule })
+  })
+}
+
+/** 반복 일정에서 이 날만 수정 (나머지 회차는 그대로) */
+export async function updateScheduleOccurrence(id: string, occurrence: string, input: ScheduleInput) {
+  const cur = await getOne<Schedule>('schedules', id)
+  if (cur) await detachOccurrence(cur, occurrence, input, `${occurrence.slice(5).replace('-', '/')} 일정만 수정했어요`)
+}
+
 /**
  * 캘린더에서 일정 옮기기: fromDay 칸에서 toDay 칸으로 끌어 놓은 만큼 날짜를 민다 (시각·길이 유지).
  * 반복 일정의 한 회차면 그 회차만 빼고(건너뛸 날짜) 옮긴 날짜에 따로 하나 만든다.
@@ -234,20 +252,14 @@ export async function moveSchedule(id: string, fromDay: string, toDay: string, o
   const cur = await getOne<Schedule>('schedules', id)
   if (!cur) return
   const move = (dt: string) => addDays(datePart(dt), shift) + dt.slice(10)
-  const rule = normalizeRule(cur.recurrence)
-  if (rule && occurrence) {
+  if (normalizeRule(cur.recurrence) && occurrence) {
     const span = daysBetween(datePart(cur.startAt), datePart(cur.endAt))
     const startAt = occurrence + cur.startAt.slice(10)
     const endAt = addDays(occurrence, span) + cur.endAt.slice(10)
-    const copy = await create('schedules', {
+    await detachOccurrence(cur, occurrence, {
       title: cur.title, allDay: cur.allDay, location: cur.location, memo: cur.memo, recurrence: null,
       startAt: move(startAt), endAt: move(endAt),
-    })
-    await patch('schedules', id, { recurrence: { ...rule, except: [...new Set([...rule.except, occurrence])].sort() } })
-    showUndo(`${toDay.slice(5).replace('-', '/')}로 옮겼어요 (이 날만)`, async () => {
-      await patch('schedules', copy, { deleted: true })
-      await patch('schedules', id, { recurrence: rule })
-    })
+    }, `${toDay.slice(5).replace('-', '/')}로 옮겼어요 (이 날만)`)
     return
   }
   await undoable('schedules', id, `${toDay.slice(5).replace('-', '/')}로 옮겼어요`, { startAt: move(cur.startAt), endAt: move(cur.endAt) })

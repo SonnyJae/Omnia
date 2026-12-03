@@ -12,6 +12,8 @@ import { useCompactForm } from './useCompactForm'
 export interface TimeSlot { time: string }
 
 interface Props {
+  /** 반복 일정에서 이 날만 수정 중 (반복 설정 숨김) */
+  single?: boolean
   /** 수정 시 기존 일정(반복 일정이면 원본), 추가 시 생략 */
   initial?: Schedule
   /** 추가 시 기본 날짜 */
@@ -73,7 +75,7 @@ function moveStart(f: FormState, startDate: string, startTime: string): FormStat
   return { ...f, startDate, startTime, endDate: datePart(next), endTime: timePart(next) }
 }
 
-export default function ScheduleForm({ initial, defaultDate, slot = null, submitLabel = '추가', onSubmit, onCancel }: Props) {
+export default function ScheduleForm({ single, initial, defaultDate, slot = null, submitLabel = '추가', onSubmit, onCancel }: Props) {
   const [form, setForm] = useState<FormState>(() =>
     (initial ? undefined : readDraft<FormState>(DRAFT)?.form) ?? toState(initial, defaultDate))
   const [start] = useState(form)
@@ -164,7 +166,7 @@ export default function ScheduleForm({ initial, defaultDate, slot = null, submit
           <input type="time" required value={form.endTime} onChange={(e) => set({ endTime: e.target.value })} />
         )}
       </div>
-      <RecurrenceEditor value={form.recurrence} start={form.startDate} onChange={(recurrence) => set({ recurrence })} />
+      {!single && <RecurrenceEditor value={form.recurrence} start={form.startDate} onChange={(recurrence) => set({ recurrence })} />}
       {initial?.recurrence && <p className="muted small-text">🔁 반복 일정 전체가 함께 바뀌어요.</p>}
       <div className="form-row">
         <button type="button" className="ghost" onClick={() => setShowMore((v) => !v)}>

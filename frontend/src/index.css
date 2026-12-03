@@ -2,14 +2,17 @@
   --bg: #f6f5f2;
   --surface: #ffffff;
   --text: #1f1f1f;
-  --muted: #8a8a8a;
+  --muted: #666666; /* 배경 위에서 4.5:1 이상 유지 */
   --border: #e4e2dc;
   --accent: #3b6e5a;
   --danger: #c0392b;
   --high: #e05a47;
   --medium: #e8b04a;
   --low: #8fb39f;
-  --sat: #4a7fc1;
+  --sat: #2f66a8;
+  /* 일요일·공휴일, 진행중 업무 글자색 */
+  --sun: #c0392b;
+  --progress: #934c06;
   /* 강조색(--accent) 배경 위의 글자색 */
   --on-accent: #ffffff;
 
@@ -35,11 +38,13 @@
   --bg: #1a1a1a;
   --surface: #242424;
   --text: #ececec;
-  --muted: #8f8f8f;
+  --muted: #a3a3a3;
   --border: #353535;
   --accent: #7fb69e;
   --danger: #e57366;
   --sat: #7aa7e0;
+  --sun: #f08b7d;
+  --progress: #e39a4f;
   --on-accent: #10241b; /* 밝은 민트 배경엔 흰 글씨보다 짙은 글씨가 잘 보임 */
   color-scheme: dark;
 }
@@ -49,11 +54,13 @@
     --bg: #1a1a1a;
     --surface: #242424;
     --text: #ececec;
-    --muted: #8f8f8f;
+    --muted: #a3a3a3;
     --border: #353535;
     --accent: #7fb69e;
     --danger: #e57366;
     --sat: #7aa7e0;
+    --sun: #f08b7d;
+    --progress: #e39a4f;
     --on-accent: #10241b;
     color-scheme: dark;
   }
@@ -73,6 +80,7 @@ body, .card, .todo-item, .todo-form, .calendar, .note-card, .tabs, input, select
 .segmented button.active { background: var(--accent); color: var(--on-accent); }
 
 * { box-sizing: border-box; }
+::placeholder { color: var(--muted); opacity: 1; }
 body {
   margin: 0;
   -webkit-tap-highlight-color: transparent;
@@ -243,6 +251,10 @@ button.danger { color: var(--danger); }
 @media (max-width: 520px) { .modal-ask { bottom: calc(-14px - var(--safe-bottom)); margin: 14px -14px calc(-14px - var(--safe-bottom)); padding: 12px 14px calc(12px + var(--safe-bottom)); } }
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 
+/* 반복 일정 수정 범위 고르기 */
+.edit-scope { display: grid; gap: 8px; }
+.edit-scope button { display: grid; gap: 2px; padding: 14px 16px; text-align: left; }
+
 /* 할 일·업무 상세 */
 .title-button { background: none; border: none; padding: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; min-height: 0; }
 .title-button:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -285,15 +297,15 @@ button.badge.progress { background: transparent; min-height: 0; }
 .week-day { background: none; border: none; border-radius: 8px; padding: 4px 0; display: flex; flex-direction: column; align-items: center; color: var(--text); cursor: pointer; }
 .week-day.selected { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .week-day.today .week-date { background: var(--accent); color: var(--on-accent); border-radius: 999px; padding: 0 7px; }
-.week-day.sun { color: var(--high); }
+.week-day.sun { color: var(--sun); }
 .week-day.sat { color: var(--sat); }
-.week-wd { font-size: 0.75rem; opacity: 0.8; }
+.week-wd { font-size: 0.75rem; }
 .week-date { font-weight: 700; font-size: 1rem; }
 .week-allday { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); min-height: 28px; }
 .week-allday > .week-gutter { display: flex; align-items: center; justify-content: center; }
 .week-allday-cell { display: flex; flex-direction: column; gap: 2px; padding: 3px 2px; border-left: 1px solid var(--border); min-width: 0; cursor: pointer; }
 .week-allday-cell.selected, .week-col.selected { background: color-mix(in srgb, var(--accent) 5%, transparent); }
-.cal-chip.holiday { background: transparent; color: var(--high); font-weight: 600; padding-left: 2px; }
+.cal-chip.holiday { background: transparent; color: var(--sun); font-weight: 600; padding-left: 2px; }
 .week-scroll { height: 520px; overflow-y: auto; position: relative; }
 .week-grid { display: grid; grid-template-columns: 40px repeat(7, 1fr); position: relative; }
 .week-hour { position: absolute; right: 6px; transform: translateY(-50%); font-size: 0.7rem; color: var(--muted); }
@@ -302,10 +314,10 @@ button.badge.progress { background: transparent; min-height: 0; }
 .week-now { position: absolute; left: 0; right: 0; border-top: 2px solid var(--danger); z-index: 2; }
 .week-event {
   position: absolute; box-sizing: border-box; padding: 2px 4px; border-radius: 6px; overflow: hidden;
-  background: color-mix(in srgb, var(--accent) 85%, transparent); color: var(--on-accent); border: 1px solid var(--surface);
+  background: color-mix(in srgb, var(--accent) 94%, transparent); color: var(--on-accent); border: 1px solid var(--surface);
   font-size: 0.75rem; line-height: 1.25; z-index: 1;
 }
-.week-event-time { display: block; font-weight: 700; font-size: 0.7rem; opacity: 0.9; }
+.week-event-time { display: block; font-weight: 700; font-size: 0.7rem; }
 .week-event-title { display: block; word-break: break-all; }
 
 /* 캘린더 목록 보기 */
@@ -323,7 +335,7 @@ button.badge.progress { background: transparent; min-height: 0; }
 .board-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; cursor: grab; touch-action: none; display: flex; flex-direction: column; gap: 4px; }
 .board-card.dragging { opacity: 0.35; }
 .board-card.overlay { cursor: grabbing; box-shadow: 0 8px 22px rgb(0 0 0 / 0.2); width: 230px; }
-.board-card.done .link-button { text-decoration: line-through; opacity: 0.6; }
+.board-card.done .link-button { text-decoration: line-through; }
 .board-card-title { display: flex; align-items: center; gap: 6px; }
 .board-card-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 0.8rem; color: var(--muted); }
 .board-empty { text-align: center; margin: auto 0; }
@@ -340,10 +352,10 @@ button.badge.progress { background: transparent; min-height: 0; }
 .link-picker select { max-width: 100%; }
 
 /* 공휴일 */
-.cal-day.holiday .cal-date { color: var(--high); }
+.cal-day.holiday .cal-date { color: var(--sun); }
 .cal-day.holiday.today .cal-date { color: var(--on-accent); }
-.cal-holiday { font-size: 0.68rem; color: var(--high); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; line-height: 1.2; }
-.holiday-tag { margin-left: 8px; font-size: 0.8rem; font-weight: 600; color: var(--high); vertical-align: middle; }
+.cal-holiday { font-size: 0.68rem; color: var(--sun); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; line-height: 1.2; }
+.holiday-tag { margin-left: 8px; font-size: 0.8rem; font-weight: 600; color: var(--sun); vertical-align: middle; }
 @media (max-width: 520px) { .cal-holiday { display: none; } }
 /* 항목 안 태그 */
 .item-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; }
@@ -439,10 +451,10 @@ button.tag { border: none; cursor: pointer; font: inherit; font-size: 0.78rem; }
   text-align: left;
   overflow: hidden;
 }
-.cal-day.outside { opacity: 0.4; }
+.cal-day.outside { opacity: 0.6; }
 .cal-day.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .cal-date { font-size: 0.85rem; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%; flex-shrink: 0; }
-.sun, .cal-day.sun .cal-date { color: var(--high); }
+.sun, .cal-day.sun .cal-date { color: var(--sun); }
 .sat, .cal-day.sat .cal-date { color: var(--sat); }
 .cal-day.today .cal-date { background: var(--accent); color: var(--on-accent); }
 .cal-chip {
@@ -463,14 +475,14 @@ button.tag { border: none; cursor: pointer; font: inherit; font-size: 0.78rem; }
 .cal-chip.task { background: transparent; border: 1px solid var(--st-color); color: var(--st-color); padding: 0 4px; }
 .cal-chip.task.st-in_progress { background: color-mix(in srgb, var(--st-color) 18%, transparent); font-weight: 600; }
 .cal-chip.task.st-on_hold { border-style: dashed; }
-.cal-chip.task.st-done { text-decoration: line-through; opacity: 0.55; }
+.cal-chip.task.st-done { text-decoration: line-through; }
 .cal-chip.task.overdue { border-color: var(--danger); color: var(--danger); }
 /* 할 일 마감 칩 */
 .cal-chip.todo { background: transparent; color: var(--muted); padding-left: 2px; }
-.cal-chip.todo.done { text-decoration: line-through; opacity: 0.55; }
+.cal-chip.todo.done { text-decoration: line-through; }
 
 .st-received { --st-color: var(--sat); }
-.st-in_progress { --st-color: #d9822b; }
+.st-in_progress { --st-color: var(--progress); }
 .st-on_hold { --st-color: var(--muted); }
 .st-done { --st-color: var(--accent); }
 
@@ -540,7 +552,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .chip { background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; font-size: 0.85rem; color: var(--muted); }
 .chip.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.chip-count { opacity: 0.7; font-size: 0.75rem; margin-left: 2px; }
+.chip-count { font-size: 0.75rem; margin-left: 2px; }
 .tag-filter { margin-top: 10px; }
 .search { flex: 1; min-width: 0; }
 
