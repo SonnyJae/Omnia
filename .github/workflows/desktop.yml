@@ -55,11 +55,12 @@ jobs:
           mkdir -p out
           cp desktop/release/Omnia-Setup-*.exe out/Omnia-Setup.exe
           cp desktop/release/Omnia-Portable-*.exe out/Omnia-Portable.exe
+          cp desktop/release/Omnia-Manual.html out/   # 사용 설명서
           ls -l out
       - uses: actions/upload-artifact@v4
         with:
           name: omnia-desktop
-          path: out/*.exe
+          path: out/*
           retention-days: 30
       - name: Releases 'desktop-latest' 교체
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -68,7 +69,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete desktop-latest --cleanup-tag -y || true
-          gh release create desktop-latest out/Omnia-Setup.exe out/Omnia-Portable.exe \
+          gh release create desktop-latest out/Omnia-Setup.exe out/Omnia-Portable.exe out/Omnia-Manual.html \
             --target "$GITHUB_SHA" \
             --title "Omnia 데스크톱 (최신)" \
             --notes "main ${GITHUB_SHA::7} 자동 빌드 (#${{ github.run_number }}). Omnia-Setup.exe = 설치형, Omnia-Portable.exe = 설치 없이 실행. 처음 실행 시 'Windows의 PC 보호' 경고 → 추가 정보 → 실행." \
@@ -80,7 +81,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete desktop-preview --cleanup-tag -y || true
-          gh release create desktop-preview out/Omnia-Setup.exe out/Omnia-Portable.exe \
+          gh release create desktop-preview out/Omnia-Setup.exe out/Omnia-Portable.exe out/Omnia-Manual.html \
             --target "$GITHUB_SHA" \
             --title "Omnia 데스크톱 시험판 (${GITHUB_REF_NAME})" \
             --notes "${GITHUB_REF_NAME} ${GITHUB_SHA::7} 자동 빌드 (#${{ github.run_number }}). main 에 합치기 전 테스트용." \

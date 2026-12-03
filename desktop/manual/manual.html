@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Omnia 사용 설명서</title>
+<style>
+  :root { --ink: #1f2522; --soft: #5d6963; --line: #dedfd8; --green: #3b6e5a; --pale: #eaf1ed; --red: #d63f24; color-scheme: light; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: #f6f5f2; color: var(--ink); font: 17px/1.75 'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+  main { max-width: 900px; margin: 0 auto; padding: 48px 24px 80px; }
+  h1 { font-size: 2.2rem; line-height: 1.3; margin: 0 0 8px; }
+  h2 { font-size: 1.6rem; line-height: 1.35; margin: 0 0 8px; }
+  h3 { font-size: 1.1rem; margin: 28px 0 6px; }
+  p { margin: 0 0 14px; }
+  a { color: var(--green); }
+  section { padding: 48px 0 0; scroll-margin-top: 8px; }
+  .lead { color: var(--soft); font-size: 1.1rem; }
+  .toc { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; padding: 0; margin: 28px 0 0; list-style: none; }
+  .toc a { display: block; padding: 12px 16px; background: #fff; border: 1px solid var(--line); border-radius: 10px; text-decoration: none; color: var(--ink); font-weight: 600; }
+  .toc a:hover, .toc a:focus-visible { border-color: var(--green); background: var(--pale); }
+  img { display: block; max-width: 100%; height: auto; margin: 18px 0; border: 1px solid var(--line); border-radius: 12px; }
+  .phone { display: grid; grid-template-columns: 290px 1fr; gap: 28px; align-items: start; }
+  .phone img { margin-top: 6px; }
+  /* 그림 속 빨간 번호와 같은 모양 */
+  ol.no { list-style: none; counter-reset: n; padding: 0; margin: 0 0 16px; }
+  ol.no > li { counter-increment: n; position: relative; padding: 5px 0 5px 42px; }
+  ol.no > li::before { content: counter(n); position: absolute; left: 0; top: 7px; width: 27px; height: 27px; border-radius: 50%; background: var(--red); color: #fff; font-weight: 700; font-size: 15px; line-height: 27px; text-align: center; }
+  ul { padding-left: 22px; margin: 0 0 16px; }
+  li { margin: 4px 0; }
+  .tip { background: var(--pale); border-radius: 10px; padding: 14px 18px; margin: 16px 0; }
+  .warn { background: #fdeee9; border-radius: 10px; padding: 14px 18px; margin: 16px 0; }
+  table { width: 100%; border-collapse: collapse; background: #fff; margin: 14px 0 18px; }
+  th, td { text-align: left; vertical-align: top; padding: 11px 14px; border: 1px solid var(--line); }
+  thead th { background: var(--pale); }
+  details { background: #fff; border: 1px solid var(--line); border-radius: 10px; margin: 10px 0; padding: 0 18px; }
+  summary { cursor: pointer; font-weight: 600; padding: 13px 0; }
+  @media (max-width: 640px) { main { padding: 28px 16px 60px; } h1 { font-size: 1.8rem; } .phone { grid-template-columns: 1fr; } .phone img { max-width: 290px; } th, td { padding: 9px 10px; } }
+  @media print { body { background: #fff; font-size: 11pt; } .toc { display: none; } img, table, .tip, .warn, ol.no > li { break-inside: avoid; } h2, h3 { break-after: avoid; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Omnia 사용 설명서</h1>
+  <p class="lead">할 일, 업무, 일정, 메모를 한곳에 적어 두는 개인 수첩이에요. 인터넷이 없어도 쓸 수 있어요.</p>
+  <ul class="toc">
+    <li><a href="#install">설치하기</a></li>
+    <li><a href="#today">처음 화면 보기</a></li>
+    <li><a href="#todo">할 일 적기</a></li>
+    <li><a href="#work">업무 관리하기</a></li>
+    <li><a href="#calendar">일정 넣기</a></li>
+    <li><a href="#note">메모하기</a></li>
+    <li><a href="#phone">휴대폰에서 쓰기</a></li>
+    <li><a href="#notify">알림 받기</a></li>
+    <li><a href="#backup">백업하고 옮기기</a></li>
+    <li><a href="#update">새 버전 설치</a></li>
+    <li><a href="#help">이럴 땐 이렇게</a></li>
+  </ul>
+
+  <section id="install">
+    <h2>설치하기</h2>
+    <table>
+      <thead><tr><th>파일</th><th>언제 쓰나요</th></tr></thead>
+      <tbody>
+        <tr><td><b>Omnia-Setup</b></td><td>PC에 설치해서 계속 쓸 때 (추천)</td></tr>
+        <tr><td><b>Omnia-Portable</b></td><td>설치가 막힌 PC에서 바로 실행할 때</td></tr>
+        <tr><td><b>Omnia.apk</b></td><td>안드로이드 휴대폰에 설치할 때</td></tr>
+      </tbody>
+    </table>
+    <p>파일을 더블클릭하고 안내대로 누르면 끝나요.</p>
+    <div class="warn"><b>“Windows의 PC 보호” 창이 뜨면</b> <b>추가 정보</b>를 누르고 <b>실행</b>을 누르세요.<br><b>휴대폰에서 “출처를 알 수 없는 앱”이라고 나오면</b> <b>설정</b>을 누르고 <b>이 출처 허용</b>을 켜세요.</div>
+  </section>
+
+  <section id="today">
+    <h2>처음 화면 보기</h2>
+    <p>Omnia를 켜면 오늘 챙길 일이 모두 보여요.</p>
+    <img src="img/today.png" alt="오늘 화면. 왼쪽에 메뉴, 위쪽에 할 일 입력칸, 아래에 오늘 할 일과 일정이 있다">
+    <ol class="no">
+      <li><b>메뉴</b>예요. 눌러서 화면을 바꿔요.</li>
+      <li>여기에 적고 <b>Enter</b>를 누르면 오늘 할 일로 들어가요.</li>
+      <li>기한이 지난 일, 오늘 일정, 오늘 할 일이 나와요.</li>
+      <li><b>설정</b>에서 알림과 백업을 바꿔요.</li>
+    </ol>
+  </section>
+
+  <section id="todo">
+    <h2>할 일 적기</h2>
+    <img src="img/todo.png" alt="할 일 화면. 위쪽에 새 할 일 입력칸, 아래에 할 일 목록이 있다">
+    <ol class="no">
+      <li>할 일을 적어요.</li>
+      <li>마감일을 골라요. 그냥 두면 오늘이에요.</li>
+      <li><b>추가</b>를 눌러요.</li>
+      <li>다 했으면 네모 칸을 눌러 체크해요.</li>
+      <li>제목을 누르면 자세한 내용이 열려요.</li>
+      <li>점 모양을 잡고 끌면 순서가 바뀌어요.</li>
+    </ol>
+    <div class="tip"><b>매주 하는 일이라면</b> <b>반복</b>을 누르고 ‘매주’를 고르세요. 체크하면 다음 주 할 일이 저절로 생겨요.</div>
+
+    <h3>자세히 보기</h3>
+    <p>할 일, 업무, 일정, 메모 모두 같은 방법으로 열고 고쳐요.</p>
+    <img src="img/detail.png" alt="할 일 자세히 보기 창. 메모 체크 항목과 삭제, 닫기, 수정 버튼이 있다">
+    <ol class="no">
+      <li>체크 항목은 글자를 눌러 바로 체크해요.</li>
+      <li>내용을 고쳐요.</li>
+      <li>지워요. 실수로 지워도 <a href="#help">되살릴 수 있어요</a>.</li>
+      <li>창을 닫아요.</li>
+    </ol>
+  </section>
+
+  <section id="work">
+    <h2>업무 관리하기</h2>
+    <p>누가 시킨 일인지, 언제까지인지 함께 적어 두는 곳이에요.</p>
+    <img src="img/work.png" alt="업무 화면. 업무 내용, 지시자, 기한을 적는 칸과 업무 목록이 있다">
+    <ol class="no">
+      <li>무슨 일인지 적어요.</li>
+      <li>시킨 사람을 적어요. 비우면 ‘나’로 저장돼요.</li>
+      <li>언제까지인지 골라요.</li>
+      <li><b>추가</b>를 눌러요.</li>
+      <li>일이 진행되면 상태를 바꿔요. 접수, 진행중, 보류, 완료가 있어요.</li>
+    </ol>
+    <h3>카드로 한눈에 보기</h3>
+    <img src="img/board.png" alt="칸반 보기. 접수, 진행중, 보류, 완료 네 칸에 업무 카드가 나뉘어 있다">
+    <ol class="no">
+      <li><b>칸반</b>을 누르면 상태별로 나뉘어 보여요.</li>
+      <li>카드를 끌어 다른 칸에 놓으면 상태가 바뀌어요.</li>
+    </ol>
+  </section>
+
+  <section id="calendar">
+    <h2>일정 넣기</h2>
+    <img src="img/calendar.png" alt="일정 화면. 왼쪽에 달력, 오른쪽에 일정 입력칸이 있다">
+    <ol class="no">
+      <li>한 달, 한 주, 목록 중 편한 보기를 골라요.</li>
+      <li>날짜를 눌러요.</li>
+      <li>일정 이름을 적어요.</li>
+      <li>시간을 정해요.</li>
+      <li><b>추가</b>를 눌러요.</li>
+    </ol>
+    <div class="tip"><b>날짜를 바꾸고 싶으면</b> 달력에 있는 일정을 끌어서 다른 날짜에 놓으세요.</div>
+  </section>
+
+  <section id="note">
+    <h2>메모하기</h2>
+    <img src="img/note.png" alt="메모 화면. 위쪽에 메모 입력칸, 아래에 메모 카드가 있다">
+    <ol class="no">
+      <li>내용을 적어요.</li>
+      <li><b>체크</b>를 누르면 준비물 같은 체크 목록을 만들 수 있어요.</li>
+      <li><b>고정</b>하면 맨 위에 계속 보여요.</li>
+      <li><b>추가</b>를 눌러 저장해요.</li>
+      <li>저장한 체크 항목은 눌러서 바로 체크해요.</li>
+    </ol>
+  </section>
+
+  <section id="phone">
+    <h2>휴대폰에서 쓰기</h2>
+    <div class="phone">
+      <img src="img/mobile.png" alt="휴대폰 화면. 메뉴가 맨 아래에 있다">
+      <div>
+        <p>기능은 PC와 같고, 위치만 조금 달라요.</p>
+        <ol class="no">
+          <li>메뉴는 맨 아래에 있어요.</li>
+          <li>주간 리뷰는 여기서 열어요. 한 주 동안 한 일과 밀린 일을 보여 줘요.</li>
+          <li>오늘 할 일을 바로 적어요.</li>
+        </ol>
+        <ul>
+          <li><b>수정, 삭제</b>는 항목 오른쪽의 <b>⋯</b>를 누르면 나와요.</li>
+          <li><b>검색(🔍)과 설정(⚙)</b>은 오른쪽 위에 있어요.</li>
+        </ul>
+        <h3>아이폰은 이렇게 설치해요</h3>
+        <p>사파리로 <b>sonnyjae.github.io/Omnia</b>에 들어가서 공유 버튼을 누르고 <b>홈 화면에 추가</b>를 고르세요.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="notify">
+    <h2>알림 받기</h2>
+    <p>따로 설정하지 않아도 하루에 한 번 오늘 할 일을 알려 줘요. <b>설정 → 알림</b>에서 바꿀 수 있어요.</p>
+    <img src="img/notify.png" alt="알림 설정. 하루 요약 시각과 일정 시작 전, 업무 마감 전 알림을 켜는 칸이 있다">
+    <ol class="no">
+      <li>알림 받을 시각을 정해요.</li>
+      <li>알림이 잘 오는지 시험해 봐요.</li>
+    </ol>
+    <div class="tip"><b>PC에서는 창을 닫아도 꺼지지 않아요.</b> 화면 오른쪽 아래 시계 옆에 남아 알림을 보내요. 완전히 끄려면 그곳의 Omnia 아이콘을 오른쪽 클릭하고 <b>종료</b>를 누르세요.</div>
+  </section>
+
+  <section id="backup">
+    <h2>백업하고 옮기기</h2>
+    <p>PC에서는 매일 저절로 백업돼요. 백업 파일은 ‘문서’ 안의 <b>Omnia 백업</b> 폴더에 있어요.</p>
+    <img src="img/backup.png" alt="자동 백업 설정. 주기, 보관 개수, 폴더와 지금 백업 버튼이 있다">
+    <ol class="no">
+      <li>지금 바로 백업해요.</li>
+      <li>폴더를 바꿔요. USB로 정해 두면 PC가 고장 나도 안전해요.</li>
+    </ol>
+    <h3>다른 기기로 옮기기</h3>
+    <p><b>설정 → 백업·옮기기</b>에서 해요.</p>
+    <img src="img/move.png" alt="백업과 데이터 옮기기. JSON 내보내기와 JSON 불러오기 버튼이 있다">
+    <ol class="no">
+      <li>쓰던 기기에서 <b>내보내기</b>를 눌러 파일을 저장하고, 새 기기로 옮겨요.</li>
+      <li>새 기기에서 <b>불러오기</b>를 누르고 그 파일을 골라요.</li>
+    </ol>
+  </section>
+
+  <section id="update">
+    <h2>새 버전 설치</h2>
+    <p><b>쓰던 앱을 지우지 말고</b> 새 파일을 그대로 설치하세요. 적어 둔 내용은 남아 있어요.</p>
+    <ul>
+      <li><b>PC:</b> 시계 옆 Omnia 아이콘을 오른쪽 클릭해 <b>종료</b>한 다음, 새 Omnia-Setup을 실행해요.</li>
+      <li><b>안드로이드:</b> 새 Omnia.apk를 눌러 설치해요.</li>
+    </ul>
+    <div class="warn"><b>휴대폰에서 앱을 삭제하면 내용도 지워져요.</b> 삭제하기 전에 꼭 내보내기로 백업하세요.</div>
+  </section>
+
+  <section id="help">
+    <h2>이럴 땐 이렇게</h2>
+    <details open><summary>실수로 지웠어요</summary><p>바로 화면 아래의 <b>되돌리기</b>를 누르세요. 놓쳤다면 <b>설정 → 휴지통</b>에서 30일 안에 되살릴 수 있어요.</p></details>
+    <details open><summary>완료한 할 일이 안 보여요</summary><p>7일이 지나면 <b>보관함</b>으로 옮겨져요. 할 일 화면의 <b>🗄 보관함</b>을 누르세요.</p></details>
+    <details open><summary>PC에 적은 내용이 휴대폰에 없어요</summary><p>기기마다 따로 저장돼요. <a href="#backup">다른 기기로 옮기기</a>를 따라 하세요.</p></details>
+    <details open><summary>예전에 적은 걸 찾고 싶어요</summary><p><b>🔍 검색</b>에서 기억나는 단어를 적으세요. 할 일, 업무, 일정, 메모를 한 번에 찾아요.</p></details>
+    <details open><summary>알림이 안 와요</summary><p>시계 옆에 Omnia 아이콘이 있는지 보세요. 없으면 Omnia를 다시 켜세요. 휴대폰은 Omnia 알림이 허용돼 있는지 확인하세요.</p></details>
+    <details open><summary>화면이 너무 밝아요</summary><p>메뉴의 <b>🌙</b>를 누르면 어두운 화면으로 바뀌어요.</p></details>
+  </section>
+</main>
+</body>
+</html>

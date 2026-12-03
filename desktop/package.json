@@ -9,7 +9,9 @@
   "scripts": {
     "prepare-app": "node scripts/prepare-app.mjs",
     "start": "npm run prepare-app && electron .",
-    "dist": "npm run prepare-app && electron-builder --win nsis portable"
+    "manual": "node scripts/build-manual.mjs",
+    "dist": "npm run prepare-app && electron-builder --win nsis portable",
+    "postdist": "npm run manual"
   },
   "build": {
     "appId": "com.omnia.desktop",
