@@ -1,16 +1,23 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Schedule, ScheduleInput } from '../api/schedule'
-import { datePart, timePart } from '../lib/date'
+import { datePart, timePart, today } from '../lib/date'
+import { readDraft, saveDraft } from '../lib/draft'
+import { useUnsaved } from '../lib/modalGuard'
 import { normalizeRule, type Recurrence } from '../lib/recurrence'
+import { useSubmitOnce } from '../lib/useSubmitOnce'
 import MemoEditor from './MemoEditor'
 import RecurrenceEditor from './RecurrenceEditor'
 import { useCompactForm } from './useCompactForm'
+
+export interface TimeSlot { time: string }
 
 interface Props {
   /** 수정 시 기존 일정(반복 일정이면 원본), 추가 시 생략 */
   initial?: Schedule
   /** 추가 시 기본 날짜 */
   defaultDate: string
+  /** 추가 시 시작 시각 (주 보기에서 누른 시간칸, 누를 때마다 새 객체) */
+  slot?: TimeSlot | null
   submitLabel?: string
   onSubmit: (input: ScheduleInput) => Promise<void> | void
   onCancel?: () => void
@@ -50,13 +57,50 @@ function toState(s: Schedule | undefined, date: string): FormState {
   }
 }
 
-export default function ScheduleForm({ initial, defaultDate, submitLabel = '추가', onSubmit, onCancel }: Props) {
-  const [form, setForm] = useState<FormState>(() => toState(initial, defaultDate))
-  const [showMore, setShowMore] = useState(Boolean(initial?.location || initial?.memo))
+const DRAFT = 'schedule'
+const hasText = (f: FormState) => Boolean(f.title.trim() || f.memo.trim() || f.location.trim())
+
+const DEFAULT_MINUTES = 60
+const minutesAt = (date: string, time: string) => Date.parse(`${date}T${time}:00Z`) / 60_000
+
+/** 시작을 옮기면 종료도 같은 길이만큼 따라간다 */
+function moveStart(f: FormState, startDate: string, startTime: string): FormState {
+  const from = minutesAt(f.startDate, f.startTime)
+  const to = minutesAt(startDate, startTime)
+  const end = minutesAt(f.endDate, f.endTime)
+  if (![from, to, end].every(Number.isFinite)) return { ...f, startDate, startTime } // 날짜·시각을 지우는 중
+  const next = new Date((to + (end >= from ? end - from : DEFAULT_MINUTES)) * 60_000).toISOString()
+  return { ...f, startDate, startTime, endDate: datePart(next), endTime: timePart(next) }
+}
+
+export default function ScheduleForm({ initial, defaultDate, slot = null, submitLabel = '추가', onSubmit, onCancel }: Props) {
+  const [form, setForm] = useState<FormState>(() =>
+    (initial ? undefined : readDraft<FormState>(DRAFT)?.form) ?? toState(initial, defaultDate))
+  const [start] = useState(form)
+  const [showMore, setShowMore] = useState(Boolean(form.location || form.memo))
   const [error, setError] = useState<string | null>(null)
 
   const set = (patch: Partial<FormState>) => setForm((f) => ({ ...f, ...patch }))
-  const { compact, formProps } = useCompactForm(!onCancel, () => !form.title.trim())
+  const { compact, formProps } = useCompactForm(!onCancel, () => !hasText(form))
+  const submitOnce = useSubmitOnce()
+  useUnsaved(Boolean(onCancel) && JSON.stringify(form) !== JSON.stringify(start))
+
+  // 새 일정: 쓰던 내용 기억
+  useEffect(() => {
+    if (!onCancel) saveDraft(DRAFT, hasText(form) ? { form, baseTags: [], day: today() } : null)
+  })
+
+  // 달력에서 다른 날짜·시간칸을 고르면 쓰던 내용은 두고 날짜·시각만 바꾼다
+  const [seen, setSeen] = useState({ defaultDate, slot })
+  if (!onCancel && (seen.defaultDate !== defaultDate || seen.slot !== slot)) {
+    setSeen({ defaultDate, slot })
+    setForm(moveStart(form, defaultDate, slot?.time ?? form.startTime))
+  }
+  const titleInput = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    // 시간칸을 누르면 바로 제목을 쓸 수 있게 (휴대폰은 키보드가 갑자기 올라오지 않게 그대로)
+    if (slot && window.matchMedia('(hover: hover)').matches) titleInput.current?.focus({ preventScroll: true })
+  }, [slot])
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -68,24 +112,27 @@ export default function ScheduleForm({ initial, defaultDate, submitLabel = '추�
       return
     }
     setError(null)
-    await onSubmit({
-      title: form.title.trim(),
-      allDay: form.allDay,
-      startAt,
-      endAt,
-      location: form.location.trim() || null,
-      memo: form.memo.trim() || null,
-      recurrence: form.recurrence,
-    })
-    if (!onCancel) {
+    await submitOnce(async () => {
+      await onSubmit({
+        title: form.title.trim(),
+        allDay: form.allDay,
+        startAt,
+        endAt,
+        location: form.location.trim() || null,
+        memo: form.memo.trim() || null,
+        recurrence: form.recurrence,
+      })
+      if (onCancel) return
+      saveDraft(DRAFT, null)
       setForm(toState(undefined, defaultDate))
       setShowMore(false)
-    }
+    })
   }
 
   return (
     <form className={`todo-form ${compact ? 'compact' : ''}`} onSubmit={handleSubmit} {...formProps}>
       <input
+        ref={titleInput}
         className="title-input"
         placeholder="+ 새 일정"
         value={form.title}
@@ -104,14 +151,10 @@ export default function ScheduleForm({ initial, defaultDate, submitLabel = '추�
           type="date"
           required
           value={form.startDate}
-          onChange={(e) => {
-            const startDate = e.target.value
-            // 시작일을 종료일 뒤로 옮기면 종료일도 따라간다
-            set(startDate > form.endDate ? { startDate, endDate: startDate } : { startDate })
-          }}
+          onChange={(e) => setForm(moveStart(form, e.target.value, form.startTime))}
         />
         {!form.allDay && (
-          <input type="time" required value={form.startTime} onChange={(e) => set({ startTime: e.target.value })} />
+          <input type="time" required value={form.startTime} onChange={(e) => setForm(moveStart(form, form.startDate, e.target.value))} />
         )}
       </div>
       <div className="form-row">

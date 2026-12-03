@@ -27,6 +27,15 @@ export function toggleTask(text: string, index: number): string {
   return text
 }
 
+/** 모든 체크를 푼 원문 (반복 할 일의 다음 회차용) */
+export function clearTasks(text: string): string {
+  let inCode = false
+  return text.split('\n').map((line) => {
+    if (/^\s*(```|~~~)/.test(line)) inCode = !inCode
+    return inCode ? line : line.replace(TASK, '$1[ ]')
+  }).join('\n')
+}
+
 export interface TaskItem {
   text: string
   done: boolean

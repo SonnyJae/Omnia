@@ -22,6 +22,7 @@ export default function TagInput({ tags, onChange, allTags, placeholder = '태�
   }
 
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) return // 한글 조합 중
     if (e.key === 'Enter' || e.key === ',') {
       e.preventDefault()
       add(draft)

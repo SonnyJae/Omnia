@@ -12,10 +12,12 @@ import { WEEKDAYS, addDays, datePart, formatDayTitle, monthGrid, sundayOf, today
 import type { Go } from '../lib/nav'
 import { isOverdue } from '../lib/due'
 import { holidayName } from '../lib/holidays'
+import { useToday } from '../lib/useToday'
 import { DragHandle, DraggableChip, DroppableDay, type DragItem } from './CalendarDnd'
 import { CalendarAgenda, CalendarWeek } from './CalendarViews'
-import { ScheduleDetail, type DetailMode } from './ItemDetail'
-import ScheduleForm from './ScheduleForm'
+import type { DetailMode } from './ItemDetail'
+import ItemViewer, { type ViewTarget } from './ItemViewer'
+import ScheduleForm, { type TimeSlot } from './ScheduleForm'
 import ScheduleItem from './ScheduleItem'
 import StatusSelect from './StatusSelect'
 
@@ -85,13 +87,22 @@ function chipsFor(day: string, schedules: ScheduleOccurrence[], assignments: Ass
 
 export default function ScheduleView({ run, go, initialDate, focusId }: Props) {
   const [selected, setSelected] = useState(() => initialDate ?? today())
+  // 켜 둔 채 자정이 지나면 '오늘'을 보고 있던 화면도 새 오늘로
+  const now = useToday()
+  const [seenDay, setSeenDay] = useState(now)
+  if (now !== seenDay) {
+    setSeenDay(now)
+    if (selected === seenDay) setSelected(now)
+  }
   const [mode, setModeState] = useState<Mode>(readMode)
   const notes = useLiveQuery(listNotes) ?? []
-  /** 상세 창: 일정 id + (반복이면) 회차 날짜 */
-  const [viewer, setViewer] = useState<{ id: string; occurrence?: string; mode: DetailMode } | null>(
-    focusId ? { id: focusId, occurrence: initialDate, mode: 'view' } : null,
+  /** 주 보기에서 누른 시간칸 → 새 일정의 시작 시각 */
+  const [slot, setSlot] = useState<TimeSlot | null>(null)
+  /** 상세 창 (반복 일정이면 회차 날짜까지) */
+  const [viewer, setViewer] = useState<ViewTarget | null>(
+    focusId ? { kind: 'schedules', id: focusId, occurrence: initialDate } : null,
   )
-  const openSchedule = (s: ScheduleOccurrence, mode: DetailMode = 'view') => setViewer({ id: s.id, occurrence: s.occurrence, mode })
+  const openSchedule = (s: ScheduleOccurrence, mode: DetailMode = 'view') => setViewer({ kind: 'schedules', id: s.id, occurrence: s.occurrence, mode })
   const setMode = (m: Mode) => {
     setModeState(m)
     try { localStorage.setItem(MODE_KEY, m) } catch { /* 무시 */ }
@@ -115,6 +126,7 @@ export default function ScheduleView({ run, go, initialDate, focusId }: Props) {
 
   function selectDay(day: string) {
     setSelected(day)
+    setSlot(null)
     const [y, m] = day.split('-').map(Number)
     if (y !== year || m - 1 !== month) {
       setYear(y)
@@ -185,8 +197,10 @@ export default function ScheduleView({ run, go, initialDate, focusId }: Props) {
           </div>
           <button className="ghost small" onClick={goToday}>오늘</button>
         </div>
-        {mode === 'week' && <CalendarWeek selected={selected} onSelect={selectDay} onOpen={openSchedule} />}
-        {mode === 'list' && <CalendarAgenda selected={selected} onSelect={selectDay} onOpen={openSchedule} />}
+        {mode === 'week' && <CalendarWeek selected={selected} onSelect={selectDay} onOpen={openSchedule} onSlot={(_day, time) => setSlot({ time })} />}
+        {mode === 'list' && (
+          <CalendarAgenda selected={selected} onSelect={selectDay} onOpen={openSchedule} onOpenItem={(kind, id) => setViewer({ kind, id })} />
+        )}
         {mode === 'month' && (
         <>
         <div className="cal-grid">
@@ -242,8 +256,8 @@ export default function ScheduleView({ run, go, initialDate, focusId }: Props) {
           {holidayName(selected) && <span className="holiday-tag">{holidayName(selected)}</span>}
         </h2>
         <ScheduleForm
-          key={selected}
           defaultDate={selected}
+          slot={slot}
           onSubmit={(input) => run(() => createSchedule(input))}
         />
 
@@ -278,7 +292,7 @@ export default function ScheduleView({ run, go, initialDate, focusId }: Props) {
                   <div className="todo-main">
                     <DragHandle item={{ kind: 'assignment', id: a.id, fromDay: selected, label: `⏰ ${a.title}` }} />
                     <StatusSelect status={a.status} onChange={(status) => run(() => setAssignmentStatus(a.id, status))} />
-                    <span className="todo-title">{a.title}</span>
+                    <button type="button" className="todo-title title-button" onClick={() => setViewer({ kind: 'assignments', id: a.id })}>{a.title}</button>
                     <span className="muted small-text">
                       👤 {a.requester}{a.dueTime ? ` · ${a.dueTime.slice(0, 5)}` : ''}
                     </span>
@@ -298,7 +312,7 @@ export default function ScheduleView({ run, go, initialDate, focusId }: Props) {
                   <div className="todo-main">
                     <DragHandle item={{ kind: 'todo', id: t.id, fromDay: selected, label: `☐ ${t.title}` }} />
                     <input type="checkbox" checked={t.done} onChange={() => run(() => toggleTodo(t.id))} aria-label="완료" />
-                    <span className="todo-title">{t.title}</span>
+                    <button type="button" className="todo-title title-button" onClick={() => setViewer({ kind: 'todos', id: t.id })}>{t.title}</button>
                   </div>
                 </li>
               ))}
@@ -308,18 +322,7 @@ export default function ScheduleView({ run, go, initialDate, focusId }: Props) {
       </section>
     </div>
     {viewer && (
-      <ScheduleDetail
-        key={`${viewer.id}:${viewer.occurrence ?? ''}`}
-        id={viewer.id}
-        occurrence={viewer.occurrence}
-        day={selected}
-        mode={viewer.mode}
-        setMode={(m) => setViewer((v) => (v ? { ...v, mode: m } : v))}
-        onClose={() => setViewer(null)}
-        run={run}
-        go={go}
-        notes={notes}
-      />
+      <ItemViewer key={`${viewer.id}:${viewer.occurrence ?? ''}`} target={viewer} onClose={() => setViewer(null)} run={run} go={go} />
     )}
     <DragOverlay dropAnimation={null}>
       {dragging && <span className="cal-chip drag-ghost">{dragging.label}</span>}

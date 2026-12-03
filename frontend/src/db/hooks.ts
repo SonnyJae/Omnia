@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { listCalendar, subscribe } from './store'
 import { themeStore, type ThemePref } from '../lib/theme'
+import { useToday } from '../lib/useToday'
 import { syncStore } from './sync'
 
 /**
@@ -14,6 +15,7 @@ export function useCalendar(from: string, to: string) {
 
 export function useLiveQuery<T>(query: () => Promise<T>): T | undefined {
   const [data, setData] = useState<T>()
+  const day = useToday() // 자정이 지나면 다시 조회
   useEffect(() => {
     let alive = true
     const load = () => {
@@ -25,7 +27,7 @@ export function useLiveQuery<T>(query: () => Promise<T>): T | undefined {
       alive = false
       unsubscribe()
     }
-  }, [query])
+  }, [query, day])
   return data
 }
 

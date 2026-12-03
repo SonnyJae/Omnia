@@ -126,6 +126,24 @@ export function nextDue(rule: Recurrence, due: string, today: string): string | 
   return null
 }
 
+/** 반복 일정의 오늘 이후 첫 회차 (이미 끝난 반복이면 마지막 회차) */
+export function upcomingDay(rule: Recurrence, start: string, today: string): string {
+  const from = start > today ? start : today
+  const skip = new Set(rule.except)
+  let guard = 0
+  for (const d of iterate(rule, start, from)) {
+    if (d >= from && !skip.has(d)) return d
+    if (++guard > 5000) break
+  }
+  return occurrencesBetween(rule, start, start, rule.until ?? start).at(-1) ?? start
+}
+
+/** 이번 회차만 다른 날로 미룰 때: 원래 요일·기준일을 적어 두어 다음 회차는 원래대로 */
+export function keepPattern(rule: Recurrence, due: string): Recurrence {
+  const anchor = rule.anchor ?? due
+  return { ...rule, anchor, weekdays: rule.freq === 'WEEKLY' && !rule.weekdays.length ? [weekday(anchor)] : rule.weekdays }
+}
+
 /** "매주 월·수", "2개월마다 (31일)", "매년 · ~2027-06-30" */
 export function describeRule(rule: Recurrence, start: string): string {
   const n = rule.interval

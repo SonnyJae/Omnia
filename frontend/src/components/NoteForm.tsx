@@ -1,6 +1,10 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import type { NoteInput } from '../api/note'
 import type { LinkTarget } from '../db/store'
+import { today } from '../lib/date'
+import { draftTags, readDraft, saveDraft } from '../lib/draft'
+import { useUnsaved } from '../lib/modalGuard'
+import { useSubmitOnce } from '../lib/useSubmitOnce'
 import MemoEditor from './MemoEditor'
 import { NoteLinkPicker } from './NoteLinks'
 import TagInput from './TagInput'
@@ -18,16 +22,31 @@ interface Props {
   targets?: LinkTarget[]
 }
 
+const DRAFT = 'note'
+const hasText = (f: NoteInput) => Boolean(f.title?.trim() || f.content?.trim())
+
 /**
  * 메모 입력: 기본은 내용 칸만. 제목·태그·연결·고정은 버튼을 눌렀을 때만 펼친다
  * (이미 값이 있으면 처음부터 펼쳐 둠).
  */
 export default function NoteForm({ initial, allTags, defaultTags = [], submitLabel = '저장', onSubmit, onCancel, targets = [] }: Props) {
   const fresh = (): NoteInput => ({ title: '', content: '', pinned: false, tags: defaultTags, links: [] })
-  const [form, setForm] = useState<NoteInput>(() => (initial ? { ...initial, links: initial.links ?? [] } : fresh()))
-  const [showTitle, setShowTitle] = useState(Boolean(initial?.title))
-  const [showTags, setShowTags] = useState(Boolean(initial?.tags?.length || defaultTags.length))
-  const [showLinks, setShowLinks] = useState(Boolean(initial?.links?.length))
+  const [form, setForm] = useState<NoteInput>(() => {
+    if (initial) return { title: initial.title, content: initial.content, pinned: initial.pinned, tags: initial.tags, links: initial.links ?? [] }
+    const d = readDraft<NoteInput>(DRAFT) // 쓰다 만 메모가 있으면 이어서
+    return d ? { ...d.form, tags: draftTags(d.form.tags, d.baseTags, defaultTags) } : fresh()
+  })
+  const [start] = useState(form)
+  const [showTitle, setShowTitle] = useState(Boolean(form.title))
+  const [showTags, setShowTags] = useState(form.tags.length > 0)
+  const [showLinks, setShowLinks] = useState(Boolean(form.links?.length))
+  const submitOnce = useSubmitOnce()
+  useUnsaved(Boolean(onCancel) && JSON.stringify(form) !== JSON.stringify(start))
+
+  // 새 메모: 쓰던 내용 기억
+  useEffect(() => {
+    if (!onCancel) saveDraft(DRAFT, hasText(form) ? { form, baseTags: defaultTags, day: today() } : null)
+  })
 
   const set = (patch: Partial<NoteInput>) => setForm((f) => ({ ...f, ...patch }))
 
@@ -36,13 +55,15 @@ export default function NoteForm({ initial, allTags, defaultTags = [], submitLab
     const title = form.title?.trim() || null
     const content = form.content?.trim() || null
     if (!title && !content) return
-    await onSubmit({ ...form, title, content })
-    if (!onCancel) {
+    await submitOnce(async () => {
+      await onSubmit({ ...form, title, content })
+      if (onCancel) return
+      saveDraft(DRAFT, null)
       setForm(fresh())
       setShowTitle(false)
       setShowTags(defaultTags.length > 0)
       setShowLinks(false)
-    }
+    })
   }
 
   const linkCount = form.links?.length ?? 0

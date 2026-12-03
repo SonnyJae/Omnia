@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from 'react'
 import type { ChecklistItem } from '../api/assignment'
+import { afterPointer } from '../lib/pointer'
 
 interface Props {
   items: ChecklistItem[]
@@ -21,8 +22,17 @@ export default function ChecklistEditor({ items, onChange, title = '체크리스
     setDraft('')
   }
 
+  /** 쓰던 항목을 넣은 직후 잠깐 빈 줄을 숨긴다 → 줄 수가 그대로라 누르던 버튼이 밀리지 않음 */
+  const [settling, setSettling] = useState(false)
+  const onBlur = () => {
+    if (!draft.trim()) return
+    add()
+    setSettling(true)
+    afterPointer(() => setSettling(false))
+  }
+
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
+    if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
       e.preventDefault() // 폼 제출 대신 항목 추가
       add()
     }
@@ -51,17 +61,19 @@ export default function ChecklistEditor({ items, onChange, title = '체크리스
           <button type="button" className="ghost small danger" onClick={() => onChange(items.filter((_, idx) => idx !== i))} aria-label="삭제">×</button>
         </div>
       ))}
-      <div className="check-row">
-        <input
-          className="grow"
-          placeholder={placeholder}
-          autoFocus={autoFocus}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={onKey}
-          onBlur={add}
-        />
-      </div>
+      {!settling && (
+        <div className="check-row">
+          <input
+            className="grow"
+            placeholder={placeholder}
+            autoFocus={autoFocus}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={onKey}
+            onBlur={onBlur}
+          />
+        </div>
+      )}
     </div>
   )
 }

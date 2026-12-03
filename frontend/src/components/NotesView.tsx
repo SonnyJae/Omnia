@@ -6,7 +6,7 @@ import { countTasks } from '../lib/markdownTasks'
 import type { Go } from '../lib/nav'
 import { NoteLinkChips } from './NoteLinks'
 import Markdown from './Markdown'
-import Modal from './Modal'
+import Modal, { ModalCloseButton } from './Modal'
 import NoteForm from './NoteForm'
 
 interface Props {
@@ -14,8 +14,8 @@ interface Props {
   go: Go
   /** 이동해 온 메모 */
   focusId?: string
-  /** 이동해 온 메모를 바로 수정 상태로 (업무·일정에서 '메모 쓰기') */
-  edit?: boolean
+  /** 업무·일정에서 '메모 쓰기': 연결된 새 메모 창을 바로 연다 */
+  newNote?: { title: string; links: string[] }
 }
 
 function formatEdited(iso: string) {
@@ -29,7 +29,7 @@ function matches(n: Note, q: string) {
     || n.tags.some((t) => t.toLowerCase().includes(s))
 }
 
-export default function NotesView({ run, go, focusId, edit }: Props) {
+export default function NotesView({ run, go, focusId, newNote }: Props) {
   const notes = useLiveQuery(listNotes)
   const targetList = useLiveQuery(listLinkTargets)
   const targets = useMemo(() => targetList ?? [], [targetList])
@@ -38,8 +38,9 @@ export default function NotesView({ run, go, focusId, edit }: Props) {
   const [tag, setTag] = useState<string | null>(null)
   /** 상세 창: 보기 / 수정 (이동해 온 메모는 바로 연다) */
   const [viewer, setViewer] = useState<{ id: string; mode: 'view' | 'edit' } | null>(
-    focusId ? { id: focusId, mode: edit ? 'edit' : 'view' } : null,
+    focusId ? { id: focusId, mode: 'view' } : null,
   )
+  const [writing, setWriting] = useState(newNote ?? null)
   const closeViewer = useCallback(() => setViewer(null), [])
   /** 수정 중에 Esc·바깥 누르기 → 창을 닫지 않고 보기로 돌아감 */
   const backToView = useCallback(() => setViewer((v) => (v ? { id: v.id, mode: 'view' } : v)), [])
@@ -172,13 +173,33 @@ export default function NotesView({ run, go, focusId, edit }: Props) {
           )}
         </>
       )}
+      {writing && (
+        <Modal label="새 메모" onClose={() => setWriting(null)}>
+          <div className="note-detail">
+            <div className="note-detail-head">
+              <h2 className="note-detail-title">새 메모</h2>
+              <ModalCloseButton />
+            </div>
+            <NoteForm
+              initial={{ title: writing.title, content: '', pinned: false, tags: [], links: writing.links }}
+              allTags={allTags}
+              targets={targets}
+              onSubmit={async (input) => {
+                await run(() => createNote(input))
+                setWriting(null)
+              }}
+              onCancel={() => setWriting(null)}
+            />
+          </div>
+        </Modal>
+      )}
       {viewer && open && (
         <Modal label={open.title || '메모'} onClose={viewer.mode === 'edit' ? backToView : closeViewer}>
           {viewer.mode === 'view' ? renderDetail(open) : (
             <div className="note-detail">
               <div className="note-detail-head">
                 <h2 className="note-detail-title">메모 수정</h2>
-                <button className="ghost small" onClick={() => setViewer({ id: open.id, mode: 'view' })} aria-label="수정 그만하기">✕</button>
+                <ModalCloseButton label="수정 그만하기" />
               </div>
               <NoteForm
                 initial={open}

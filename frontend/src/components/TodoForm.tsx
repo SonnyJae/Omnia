@@ -1,6 +1,10 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import type { Priority, TodoInput } from '../api/todo'
 import { today } from '../lib/date'
+import { draftTags, readDraft, saveDraft } from '../lib/draft'
+import { useUnsaved } from '../lib/modalGuard'
+import { useSubmitOnce } from '../lib/useSubmitOnce'
+import { useToday } from '../lib/useToday'
 import DateInput from './DateInput'
 import MemoEditor from './MemoEditor'
 import RecurrenceEditor from './RecurrenceEditor'
@@ -21,23 +25,51 @@ interface Props {
 /** 새 할 일: 마감일은 오늘로 미리 채움 (✕ 로 비우면 마감일 없음) */
 const emptyTodo = (tags: string[] = []): TodoInput => ({ title: '', dueDate: today(), priority: 'MEDIUM', memo: null, recurrence: null, tags })
 
+const DRAFT = 'todo'
+const hasText = (f: TodoInput) => Boolean(f.title.trim() || f.memo?.trim())
+
+/** 쓰다 만 할 일이 있으면 이어서 (어제 쓰던 것의 '오늘'은 오늘로) */
+function startForm(defaultTags: string[]): TodoInput {
+  const d = readDraft<TodoInput>(DRAFT)
+  if (!d) return emptyTodo(defaultTags)
+  return { ...d.form, dueDate: d.form.dueDate === d.day ? today() : d.form.dueDate, tags: draftTags(d.form.tags, d.baseTags, defaultTags) }
+}
+
 export default function TodoForm({ initial, submitLabel = '추가', onSubmit, onCancel, allTags = [], defaultTags = [] }: Props) {
-  const [form, setForm] = useState<TodoInput>(() => initial ?? emptyTodo(defaultTags))
-  const [showMemo, setShowMemo] = useState(Boolean(initial?.memo))
-  const [showRepeat, setShowRepeat] = useState(Boolean(initial?.recurrence))
+  const [form, setForm] = useState<TodoInput>(() => initial ?? startForm(defaultTags))
+  const [start] = useState(form)
+  const [showMemo, setShowMemo] = useState(Boolean(form.memo))
+  const [showRepeat, setShowRepeat] = useState(Boolean(form.recurrence))
   const [showTags, setShowTags] = useState(Boolean(initial?.tags?.length))
-  const { compact, formProps } = useCompactForm(!onCancel, () => !form.title.trim())
+  const { compact, formProps } = useCompactForm(!onCancel, () => !hasText(form))
+  const submitOnce = useSubmitOnce()
+  useUnsaved(Boolean(onCancel) && JSON.stringify(form) !== JSON.stringify(start))
+
+  // 새 할 일: 쓰던 내용 기억
+  useEffect(() => {
+    if (!onCancel) saveDraft(DRAFT, hasText(form) ? { form, baseTags: defaultTags, day: today() } : null)
+  })
+
+  // 켜 둔 채 자정이 지나면 기본 마감일도 새 오늘로
+  const day = useToday()
+  const [seenDay, setSeenDay] = useState(day)
+  if (day !== seenDay) {
+    setSeenDay(day)
+    if (!onCancel && form.dueDate === seenDay) setForm({ ...form, dueDate: day })
+  }
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     if (!form.title.trim()) return
-    await onSubmit({ ...form, title: form.title.trim(), memo: form.memo?.trim() || null })
-    if (!onCancel) {
+    await submitOnce(async () => {
+      await onSubmit({ ...form, title: form.title.trim(), memo: form.memo?.trim() || null })
+      if (onCancel) return
+      saveDraft(DRAFT, null)
       setForm(emptyTodo(defaultTags))
       setShowMemo(false)
       setShowRepeat(false)
       setShowTags(false)
-    }
+    })
   }
 
   return (

@@ -17,6 +17,8 @@ interface Props {
   run: (fn: () => Promise<void>) => Promise<void>
   /** 오늘·검색 등에서 이동해 온 할 일: 상세 창을 바로 연다 */
   focusId?: string
+  /** 다른 화면에서 태그를 눌러 왔을 때 */
+  initialTag?: string
 }
 
 /** 미완료 할 일: ⠿ 손잡이로 끌어 순서 변경 */
@@ -35,7 +37,7 @@ function SortableTodoItem(props: Omit<ComponentProps<typeof TodoItem>, 'drag'>) 
   )
 }
 
-export default function TodoView({ run, focusId }: Props) {
+export default function TodoView({ run, focusId, initialTag }: Props) {
   const [viewer, setViewer] = useState<{ id: string; mode: DetailMode } | null>(focusId ? { id: focusId, mode: 'view' } : null)
   const todos = useLiveQuery(listTodos)
   // 끌어 놓은 직후 저장이 반영될 때까지 화면 순서를 먼저 바꿔 둔다 (튀는 것 방지)
@@ -45,7 +47,7 @@ export default function TodoView({ run, focusId }: Props) {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
 
-  const [tag, setTag] = useState<string | null>(null)
+  const [tag, setTag] = useState<string | null>(initialTag ?? null)
   const tagCounts = countTags(todos ?? [])
   const allTags = tagCounts.map(([t]) => t)
   const archiveDays = useSyncExternalStore(subscribeArchive, getArchiveDays)

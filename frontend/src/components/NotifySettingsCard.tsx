@@ -5,6 +5,7 @@ import {
 } from '../lib/notifier'
 import { DEFAULT_NOTIFY, getNotifySettings, setNotifySettings, subscribeNotifySettings, type NotifySettings } from '../lib/notifySettings'
 import { desktop } from '../lib/platform'
+import NumberInput from './NumberInput'
 
 interface Props {
   run: (fn: () => Promise<void>) => Promise<void>
@@ -42,15 +43,7 @@ function Row({ checked, onCheck, label, children, hint }: {
 function MinutesInput({ value, onChange, disabled }: { value: number; onChange: (v: number) => void; disabled: boolean }) {
   return (
     <span className="form-row inline">
-      <input
-        type="number"
-        className="interval-input"
-        min={0}
-        max={1440}
-        value={value}
-        disabled={disabled}
-        onChange={(e) => onChange(Math.max(0, Math.min(1440, Number(e.target.value) || 0)))}
-      />
+      <NumberInput min={0} max={1440} value={value} disabled={disabled} onChange={onChange} aria-label="몇 분 전" />
       <span className="muted small-text">분 전</span>
     </span>
   )

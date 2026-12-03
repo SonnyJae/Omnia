@@ -5,8 +5,8 @@ import { KINDS, type Kind, type SyncItems, type SyncResponse } from '../api/sync
 import type { Schedule, ScheduleInput, ScheduleOccurrence } from '../api/schedule'
 import type { Todo, TodoInput } from '../api/todo'
 import { addDays, datePart, localDate, today as todayStr, weekStart } from '../lib/date'
-import { daysBetween, nextDue, normalizeRule, occurrencesBetween } from '../lib/recurrence'
-import { toggleTask } from '../lib/markdownTasks'
+import { daysBetween, keepPattern, nextDue, normalizeRule, occurrencesBetween, upcomingDay } from '../lib/recurrence'
+import { clearTasks, toggleTask } from '../lib/markdownTasks'
 import { showUndo } from '../lib/undo'
 import { uuid } from '../lib/uuid'
 import { getAll, getOne, promisify, transaction } from './idb'
@@ -131,8 +131,28 @@ export async function reorderTodos(ids: string[]) {
   if (changed) notify(true)
 }
 
-/** 캘린더에서 할 일 마감일 옮기기 */
-export const moveTodoDue = (id: string, date: string) => undoable('todos', id, `마감일을 ${date.slice(5).replace('-', '/')}로 옮겼어요`, { dueDate: date })
+/** 마감일만 옮긴 값 (반복 할 일은 이번 것만 옮기고 반복 요일·날짜는 그대로) */
+function dueChange(t: Todo, date: string): Partial<Todo> {
+  const rule = normalizeRule(t.recurrence)
+  return { dueDate: date, recurrence: rule && t.dueDate ? keepPattern(rule, t.dueDate) : t.recurrence ?? null }
+}
+
+/** 할 일 마감일 옮기기 (캘린더에서 끌기, 내일로 미루기) */
+export async function moveTodoDue(id: string, date: string) {
+  const cur = await getOne<Todo>('todos', id)
+  if (cur) await undoable('todos', id, `마감일을 ${date.slice(5).replace('-', '/')}로 옮겼어요`, dueChange(cur, date))
+}
+
+/** 기한이 지난 할 일을 모두 오늘로 (한 번에 되돌리기) */
+export async function moveOverdueTodosToToday() {
+  const today = todayStr()
+  const late = (await listTodos()).filter((t) => !t.done && t.dueDate && t.dueDate < today)
+  for (const t of late) await patch('todos', t.id, dueChange(t, today))
+  if (!late.length) return
+  showUndo(`할 일 ${late.length}개를 오늘로 옮겼어요`, async () => {
+    for (const t of late) await patch('todos', t.id, { dueDate: t.dueDate, recurrence: t.recurrence ?? null })
+  })
+}
 
 /** 반복은 마감일이 있어야 의미가 있다 */
 const todoFields = (input: TodoInput): TodoInput =>
@@ -161,7 +181,7 @@ export async function toggleTodo(id: string) {
     let spawned: string | null = null
     if (next) {
       spawned = await create('todos', {
-        title: cur.title, priority: cur.priority, memo: cur.memo, done: false, sortOrder: cur.sortOrder ?? null, tags: cur.tags ?? [],
+        title: cur.title, priority: cur.priority, memo: cur.memo && clearTasks(cur.memo), done: false, sortOrder: cur.sortOrder ?? null, tags: cur.tags ?? [],
         dueDate: next, recurrence: { ...rule, anchor: rule.anchor ?? cur.dueDate },
       })
     }
@@ -325,9 +345,11 @@ export const createNote = async (input: NoteInput): Promise<void> => { await cre
 export type LinkKind = 'assignments' | 'schedules'
 export const linkKey = (kind: LinkKind, id: string) => `${kind}:${id}`
 
-/** 업무·일정에서 '메모 쓰기': 연결된 새 메모를 만들고 id 를 돌려준다 */
-export async function createLinkedNote(kind: LinkKind, id: string, title: string): Promise<string> {
-  return create('notes', { title, content: null, pinned: false, tags: [], links: [linkKey(kind, id)] })
+/** 일정으로 이동할 때 열 날짜: 반복 일정은 다음 회차 */
+export function scheduleDay(s: Schedule): string {
+  const rule = normalizeRule(s.recurrence)
+  const start = datePart(s.startAt)
+  return rule ? upcomingDay(rule, start, todayStr()) : start
 }
 
 export interface LinkTarget {
@@ -352,7 +374,7 @@ export async function listLinkTargets(): Promise<LinkTarget[]> {
       .sort((a, b) => b.startAt.localeCompare(a.startAt))
       .map((s) => ({
         key: linkKey('schedules', s.id), kind: 'schedules' as const, id: s.id, title: s.title,
-        sub: datePart(s.startAt).slice(5).replace('-', '/') + (s.recurrence ? ' 🔁' : ''), date: datePart(s.startAt),
+        sub: scheduleDay(s).slice(5).replace('-', '/') + (s.recurrence ? ' 🔁' : ''), date: scheduleDay(s),
       })),
   ]
 }

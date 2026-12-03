@@ -10,6 +10,10 @@ interface ViewProps {
   onSelect: (day: string) => void
   /** 일정을 눌렀을 때: 상세 보기 */
   onOpen?: (s: ScheduleOccurrence) => void
+  /** 목록 보기: 업무·할 일을 눌렀을 때 */
+  onOpenItem?: (kind: 'assignments' | 'todos', id: string) => void
+  /** 주 보기: 빈 시간칸을 눌렀을 때 ('HH:mm') */
+  onSlot?: (day: string, time: string) => void
 }
 
 const HOUR_PX = 40
@@ -17,6 +21,11 @@ const SCROLL_TO_HOUR = 7
 const MIN_EVENT_MIN = 25
 
 const minutesOf = (dt: string) => Number(dt.slice(11, 13)) * 60 + Number(dt.slice(14, 16))
+/** 누른 높이 → 30분 단위 시각 */
+function slotTime(y: number) {
+  const half = Math.max(0, Math.min(47, Math.floor((y / HOUR_PX) * 2)))
+  return `${String(Math.floor(half / 2)).padStart(2, '0')}:${half % 2 ? '30' : '00'}`
+}
 const isTimedOneDay = (s: ScheduleOccurrence) => !s.allDay && datePart(s.startAt) === datePart(s.endAt)
 const covers = (s: ScheduleOccurrence, day: string) => datePart(s.startAt) <= day && day <= datePart(s.endAt)
 const keyOf = (s: ScheduleOccurrence) => `${s.id}:${s.occurrence ?? ''}`
@@ -47,7 +56,7 @@ function layout(events: ScheduleOccurrence[]) {
 }
 
 /** 주간 보기: 위에는 하루 종일·여러 날 일정과 기한, 아래는 시간대 격자 */
-export function CalendarWeek({ selected, onSelect, onOpen }: ViewProps) {
+export function CalendarWeek({ selected, onSelect, onOpen, onSlot }: ViewProps) {
   const start = sundayOf(selected)
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i))
   const data = useCalendar(start, addDays(start, 6))
@@ -114,7 +123,10 @@ export function CalendarWeek({ selected, onSelect, onOpen }: ViewProps) {
             const events = schedules.filter((s) => isTimedOneDay(s) && datePart(s.startAt) === d)
             const pos = layout(events)
             return (
-              <div key={d} className={`week-col ${d === selected ? 'selected' : ''}`} onClick={() => onSelect(d)}>
+              <div key={d} className={`week-col ${d === selected ? 'selected' : ''}`} title="누른 시간에 새 일정" onClick={(e) => {
+                onSelect(d)
+                onSlot?.(d, slotTime(e.clientY - e.currentTarget.getBoundingClientRect().top))
+              }}>
                 {Array.from({ length: 24 }, (_, h) => <div key={h} className="week-line" style={{ top: h * HOUR_PX }} />)}
                 {d === todayStr && <div className="week-now" style={{ top: (nowMin / 60) * HOUR_PX }} />}
                 {events.map((s) => {
@@ -149,7 +161,7 @@ export function CalendarWeek({ selected, onSelect, onOpen }: ViewProps) {
 const AGENDA_DAYS = 60
 
 /** 목록 보기: 선택한 날부터 앞으로의 일정·기한을 날짜별로 (빈 날은 건너뜀) */
-export function CalendarAgenda({ selected, onSelect, onOpen }: ViewProps) {
+export function CalendarAgenda({ selected, onSelect, onOpen, onOpenItem }: ViewProps) {
   const [span, setSpan] = useState(AGENDA_DAYS)
   const to = addDays(selected, span - 1)
   const data = useCalendar(selected, to)
@@ -196,7 +208,7 @@ export function CalendarAgenda({ selected, onSelect, onOpen }: ViewProps) {
               </li>
             ))}
             {g.assignments.map((a) => (
-              <li key={a.id} className={`todo-item ${a.status === 'DONE' ? 'done' : ''}`} onClick={() => onSelect(g.day)}>
+              <li key={a.id} className={`todo-item ${a.status === 'DONE' ? 'done' : ''}`} onClick={() => { onSelect(g.day); onOpenItem?.('assignments', a.id) }}>
                 <div className="todo-main">
                   <span className="time-label">⏰ {a.dueTime ? a.dueTime.slice(0, 5) : '기한'}</span>
                   <span className="todo-title">{a.title}</span>
@@ -205,7 +217,7 @@ export function CalendarAgenda({ selected, onSelect, onOpen }: ViewProps) {
               </li>
             ))}
             {g.todos.map((t) => (
-              <li key={t.id} className={`todo-item ${t.done ? 'done' : ''}`} onClick={() => onSelect(g.day)}>
+              <li key={t.id} className={`todo-item ${t.done ? 'done' : ''}`} onClick={() => { onSelect(g.day); onOpenItem?.('todos', t.id) }}>
                 <div className="todo-main">
                   <span className="time-label">{t.done ? '☑' : '☐'} 마감</span>
                   <span className="todo-title">{t.title}</span>

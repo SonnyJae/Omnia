@@ -6,16 +6,16 @@ import type { Note } from '../api/note'
 import type { ScheduleOccurrence } from '../api/schedule'
 import { useLiveQuery } from '../db/hooks'
 import {
-  deleteAssignment, deleteSchedule, deleteScheduleOccurrence, deleteTodo, getScheduleOccurrence, setAssignmentStatus,
+  deleteAssignment, deleteSchedule, deleteScheduleOccurrence, deleteTodo, getScheduleOccurrence, moveTodoDue, setAssignmentStatus,
   toggleChecklistItem, toggleMemoTask, toggleTodo, updateAssignment, updateSchedule, updateTodo,
 } from '../db/store'
-import { datePart, formatDayTitle, timePart } from '../lib/date'
+import { addDays, datePart, formatDayTitle, timePart, today, weekStart } from '../lib/date'
 import { dueLabel, isOverdue } from '../lib/due'
 import type { Go } from '../lib/nav'
 import { describeRule, normalizeRule } from '../lib/recurrence'
 import AssignmentForm from './AssignmentForm'
 import Markdown from './Markdown'
-import Modal from './Modal'
+import Modal, { ModalCloseButton } from './Modal'
 import { LinkedNotes } from './NoteLinks'
 import ScheduleForm from './ScheduleForm'
 import StatusSelect from './StatusSelect'
@@ -32,12 +32,12 @@ function when(iso: string | null | undefined) {
 }
 
 /** 보기/수정 공통 틀 */
-function Shell({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+function Shell({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="note-detail">
       <div className="note-detail-head">
         <h2 className="note-detail-title">{title}</h2>
-        <button className="ghost small" onClick={onClose} aria-label="닫기">✕</button>
+        <ModalCloseButton />
       </div>
       {children}
     </div>
@@ -51,6 +51,17 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
       <span className="detail-value">{children}</span>
     </div>
   )
+}
+
+/** 마감일을 오늘·내일·다음 주 월요일로 (지금 마감일과 같은 것은 빼고) */
+function Postpone({ due, onMove }: { due: string | null; onMove: (date: string) => void }) {
+  const now = today()
+  const options = [
+    { label: '오늘로', date: now },
+    { label: '내일로', date: addDays(now, 1) },
+    { label: '다음 주 월요일로', date: addDays(weekStart(now), 7) },
+  ].filter((o, i, all) => o.date !== due && all.findIndex((x) => x.date === o.date) === i)
+  return options.map((o) => <button key={o.label} type="button" className="ghost small" onClick={() => onMove(o.date)}>{o.label}</button>)
 }
 
 // ─── 할 일 ─────────────────────────────────────────────────
@@ -68,7 +79,7 @@ export function TodoDetail({ todo, mode, setMode, onClose, run, allTags, onTag }
   return (
     <Modal label={todo.title} onClose={mode === 'edit' ? () => setMode('view') : onClose}>
       {mode === 'edit' ? (
-        <Shell title="할 일 수정" onClose={() => setMode('view')}>
+        <Shell title="할 일 수정">
           <TodoForm
             initial={{
               title: todo.title, dueDate: todo.dueDate, priority: todo.priority, memo: todo.memo,
@@ -84,7 +95,7 @@ export function TodoDetail({ todo, mode, setMode, onClose, run, allTags, onTag }
           />
         </Shell>
       ) : (
-        <Shell title={todo.title} onClose={onClose}>
+        <Shell title={todo.title}>
           <label className="detail-done">
             <input type="checkbox" checked={todo.done} onChange={() => run(() => toggleTodo(todo.id))} />
             {todo.done ? `완료${todo.completedAt ? ` · ${when(todo.completedAt)}` : ''}` : '완료로 표시'}
@@ -95,6 +106,7 @@ export function TodoDetail({ todo, mode, setMode, onClose, run, allTags, onTag }
                 ? <span className={isOverdue(todo.dueDate, todo.done) ? 'overdue-text' : ''}>{todo.dueDate} ({dueLabel(todo.dueDate)})</span>
                 : '없음'}
             </Row>
+            {!todo.done && <Row label="미루기"><Postpone due={todo.dueDate} onMove={(date) => run(() => moveTodoDue(todo.id, date))} /></Row>}
             <Row label="우선순위"><span className={`priority p-${todo.priority.toLowerCase()}`} /> {PRIORITY[todo.priority]}</Row>
             {rule && todo.dueDate && <Row label="반복">🔁 {describeRule(rule, todo.dueDate)}</Row>}
             {(todo.tags?.length ?? 0) > 0 && (
@@ -140,7 +152,7 @@ export function AssignmentDetail({ assignment: a, mode, setMode, onClose, run, g
   return (
     <Modal label={a.title} onClose={mode === 'edit' ? () => setMode('view') : onClose}>
       {mode === 'edit' ? (
-        <Shell title="업무 수정" onClose={() => setMode('view')}>
+        <Shell title="업무 수정">
           <AssignmentForm
             initial={a}
             requesters={requesters}
@@ -154,7 +166,7 @@ export function AssignmentDetail({ assignment: a, mode, setMode, onClose, run, g
           />
         </Shell>
       ) : (
-        <Shell title={a.title} onClose={onClose}>
+        <Shell title={a.title}>
           <div className="detail-rows">
             <Row label="상태">
               <StatusSelect status={a.status} onChange={(s) => run(() => setAssignmentStatus(a.id, s))} />
@@ -202,7 +214,7 @@ export function AssignmentDetail({ assignment: a, mode, setMode, onClose, run, g
             ? <Markdown text={a.result} className="note-detail-body" onToggleTask={(i) => void toggleMemoTask('assignments', a.id, 'result', i)} />
             : <p className="muted small-text">{done ? '없음' : '완료하면 [수정]에서 처리 결과를 적어 두세요.'}</p>}
 
-          <LinkedNotes kind="assignments" id={a.id} title={a.title} notes={notes} go={go} run={run} />
+          <LinkedNotes kind="assignments" id={a.id} title={a.title} notes={notes} go={go} />
 
           <div className="form-row note-detail-foot">
             <button className="ghost small danger" onClick={() => { onClose(); void run(() => deleteAssignment(a.id)) }}>삭제</button>
@@ -254,7 +266,7 @@ export function ScheduleDetail({ id, occurrence, day, mode, setMode, onClose, ru
   return (
     <Modal label={s.title} onClose={mode === 'edit' ? () => setMode('view') : onClose}>
       {mode === 'edit' ? (
-        <Shell title={rule ? '반복 일정 수정' : '일정 수정'} onClose={() => setMode('view')}>
+        <Shell title={rule ? '반복 일정 수정' : '일정 수정'}>
           <ScheduleForm
             initial={series ?? s}
             defaultDate={day}
@@ -267,7 +279,7 @@ export function ScheduleDetail({ id, occurrence, day, mode, setMode, onClose, ru
           />
         </Shell>
       ) : (
-        <Shell title={s.title} onClose={onClose}>
+        <Shell title={s.title}>
           <div className="detail-rows">
             <Row label="언제">{scheduleWhen(s)}</Row>
             {rule && <Row label="반복">🔁 {describeRule(rule, startDay)}</Row>}
@@ -276,7 +288,7 @@ export function ScheduleDetail({ id, occurrence, day, mode, setMode, onClose, ru
           {s.memo
             ? <Markdown text={s.memo} className="note-detail-body detail-memo" onToggleTask={(i) => void toggleMemoTask('schedules', id, 'memo', i)} />
             : <p className="muted small-text">메모 없음</p>}
-          <LinkedNotes kind="schedules" id={id} title={s.title} notes={notes} go={go} run={run} />
+          <LinkedNotes kind="schedules" id={id} title={s.title} notes={notes} go={go} />
           <div className="form-row note-detail-foot">
             {confirming ? (
               <>

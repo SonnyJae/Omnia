@@ -1,18 +1,17 @@
 import type { Note } from '../api/note'
-import { createLinkedNote, linkKey, type LinkKind, type LinkTarget } from '../db/store'
+import { linkKey, type LinkKind, type LinkTarget } from '../db/store'
 import type { Go } from '../lib/nav'
 
 const noteLabel = (n: Note) => n.title || (n.content ?? '').split('\n')[0].slice(0, 60) || '(빈 메모)'
 
 /** 업무·일정 상세 안: 연결된 메모 목록 + 새 메모 쓰기 */
-export function LinkedNotes({ kind, id, title, notes, go, run }: {
+export function LinkedNotes({ kind, id, title, notes, go }: {
   kind: LinkKind
   id: string
   /** 새 메모 제목에 쓸 항목 이름 */
   title: string
   notes: Note[]
   go: Go
-  run: (fn: () => Promise<void>) => Promise<void>
 }) {
   const key = linkKey(kind, id)
   const linked = notes.filter((n) => n.links?.includes(key))
@@ -27,10 +26,7 @@ export function LinkedNotes({ kind, id, title, notes, go, run }: {
       <button
         type="button"
         className="ghost small"
-        onClick={() => run(async () => {
-          const noteId = await createLinkedNote(kind, id, `${title} 메모`)
-          go({ tab: 'note', id: noteId, edit: true })
-        })}
+        onClick={() => go({ tab: 'note', newNote: { title: `${title} 메모`, links: [key] } })}
       >
         {linked.length ? '+ 메모 추가' : '📝 + 메모 쓰기'}
       </button>

@@ -5,8 +5,10 @@ export interface NavTarget {
   tab: Tab
   id?: string
   date?: string
-  /** 메모: 열자마자 수정 상태로 */
-  edit?: boolean
+  /** 할 일·업무: 이 태그만 보기 */
+  tag?: string
+  /** 메모: 업무·일정에 연결된 새 메모 쓰기 (저장해야 만들어짐) */
+  newNote?: { title: string; links: string[] }
 }
 
 export type Go = (target: NavTarget) => void

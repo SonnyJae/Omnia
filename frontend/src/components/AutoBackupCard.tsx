@@ -4,6 +4,7 @@ import {
   type BackupInterval,
 } from '../lib/autoBackup'
 import { desktop } from '../lib/platform'
+import NumberInput from './NumberInput'
 
 interface Props {
   run: (fn: () => Promise<void>) => Promise<void>
@@ -56,15 +57,8 @@ export default function AutoBackupCard({ run }: Props) {
 
       <div className="form-row">
         <span className="field-label wide">보관</span>
-        <input
-          type="number"
-          className="interval-input"
-          min={1}
-          max={KEEP_MAX}
-          value={s.keep}
-          onChange={(e) => setBackupSettings({ ...s, keep: Number(e.target.value) || 1 })}
-          aria-label="보관 개수"
-        />
+        {/* lazy: '20'을 쓰는 도중의 '2'로 백업이 지워지지 않게 */}
+        <NumberInput lazy min={1} max={KEEP_MAX} value={s.keep} onChange={(keep) => setBackupSettings({ ...s, keep })} aria-label="보관 개수" />
         <span className="muted small-text">개 (오래된 것부터 지움)</span>
       </div>
 

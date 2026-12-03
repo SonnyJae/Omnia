@@ -1,7 +1,11 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import { STATUS_LABEL, STATUS_ORDER, type AssignmentInput, type AssignmentStatus } from '../api/assignment'
 import type { Priority } from '../api/todo'
 import { today } from '../lib/date'
+import { draftTags, readDraft, saveDraft } from '../lib/draft'
+import { useUnsaved } from '../lib/modalGuard'
+import { useSubmitOnce } from '../lib/useSubmitOnce'
+import { useToday } from '../lib/useToday'
 import ChecklistEditor from './ChecklistEditor'
 import DateInput from './DateInput'
 import MemoEditor from './MemoEditor'
@@ -26,32 +30,61 @@ const empty = (tags: string[] = []): AssignmentInput => ({
   status: 'RECEIVED', priority: 'MEDIUM', instructions: null, result: null, checklist: [], tags,
 })
 
+const DRAFT = 'assignment'
+const hasText = (f: AssignmentInput) =>
+  Boolean(f.title.trim() || f.instructions?.trim() || f.result?.trim() || f.checklist.length)
+
+/** 쓰다 만 업무가 있으면 이어서 */
+function startForm(defaultTags: string[]): AssignmentInput {
+  const d = readDraft<AssignmentInput>(DRAFT)
+  if (!d) return empty(defaultTags)
+  return { ...d.form, assignedDate: d.form.assignedDate === d.day ? today() : d.form.assignedDate, tags: draftTags(d.form.tags, d.baseTags, defaultTags) }
+}
+
 export default function AssignmentForm({ initial, requesters, submitLabel = '추가', onSubmit, onCancel, allTags = [], defaultTags = [] }: Props) {
   const [form, setForm] = useState<AssignmentInput>(() =>
-    initial ? { ...initial, checklist: initial.checklist ?? [], tags: initial.tags ?? [] } : empty(defaultTags))
-  const [showMore, setShowMore] = useState(Boolean(initial?.instructions || initial?.result || initial?.checklist?.length))
+    initial ? { ...initial, checklist: initial.checklist ?? [], tags: initial.tags ?? [] } : startForm(defaultTags))
+  const [start] = useState(form)
+  const [showMore, setShowMore] = useState(Boolean(form.instructions || form.result || form.checklist.length))
   const listId = useId()
 
   const set = (patch: Partial<AssignmentInput>) => setForm((f) => ({ ...f, ...patch }))
-  const { compact, formProps } = useCompactForm(!onCancel, () => !form.title.trim())
+  const { compact, formProps } = useCompactForm(!onCancel, () => !hasText(form))
+  const submitOnce = useSubmitOnce()
+  useUnsaved(Boolean(onCancel) && JSON.stringify(form) !== JSON.stringify(start))
+
+  // 새 업무: 쓰던 내용 기억
+  useEffect(() => {
+    if (!onCancel) saveDraft(DRAFT, hasText(form) ? { form, baseTags: defaultTags, day: today() } : null)
+  })
+
+  // 켜 둔 채 자정이 지나면 기본 지시일도 새 오늘로
+  const day = useToday()
+  const [seenDay, setSeenDay] = useState(day)
+  if (day !== seenDay) {
+    setSeenDay(day)
+    if (!onCancel && form.assignedDate === seenDay) set({ assignedDate: day })
+  }
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     if (!form.title.trim()) return
-    await onSubmit({
-      ...form,
-      title: form.title.trim(),
-      // 지시자를 비우면 내 일로
-      requester: form.requester.trim() || '나',
-      dueTime: form.dueDate ? form.dueTime?.slice(0, 5) || null : null,
-      instructions: form.instructions?.trim() || null,
-      result: form.result?.trim() || null,
-      checklist: form.checklist.map((c) => ({ ...c, text: c.text.trim() })).filter((c) => c.text),
-    })
-    if (!onCancel) {
+    await submitOnce(async () => {
+      await onSubmit({
+        ...form,
+        title: form.title.trim(),
+        // 지시자를 비우면 내 일로
+        requester: form.requester.trim() || '나',
+        dueTime: form.dueDate ? form.dueTime?.slice(0, 5) || null : null,
+        instructions: form.instructions?.trim() || null,
+        result: form.result?.trim() || null,
+        checklist: form.checklist.map((c) => ({ ...c, text: c.text.trim() })).filter((c) => c.text),
+      })
+      if (onCancel) return
+      saveDraft(DRAFT, null)
       setForm(empty(defaultTags))
       setShowMore(false)
-    }
+    })
   }
 
   return (

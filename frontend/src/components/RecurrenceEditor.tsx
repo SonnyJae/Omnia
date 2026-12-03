@@ -1,5 +1,6 @@
 import { WEEKDAYS } from '../lib/date'
 import DateInput from './DateInput'
+import NumberInput from './NumberInput'
 import { FREQ_UNIT, describeRule, newRule, type Freq, type Recurrence } from '../lib/recurrence'
 
 interface Props {
@@ -41,15 +42,7 @@ export default function RecurrenceEditor({ value, start, onChange }: Props) {
         </select>
         {value && (
           <>
-            <input
-              type="number"
-              className="interval-input"
-              min={1}
-              max={99}
-              value={value.interval}
-              onChange={(e) => set({ interval: Math.max(1, Math.min(99, Number(e.target.value) || 1)) })}
-              aria-label="간격"
-            />
+            <NumberInput min={1} max={99} value={value.interval} onChange={(interval) => set({ interval })} aria-label="간격" />
             <span className="muted small-text">{FREQ_UNIT[value.freq]}마다</span>
           </>
         )}

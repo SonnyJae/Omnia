@@ -18,6 +18,8 @@ interface Props {
   go: Go
   /** 검색 등에서 특정 업무로 이동해 왔을 때: 목록 보기 + 완료 업무도 보이도록 '전체'로 시작 */
   focusId?: string
+  /** 다른 화면에서 태그를 눌러 왔을 때 */
+  initialTag?: string
 }
 
 type Filter = 'active' | 'done' | 'all'
@@ -34,7 +36,7 @@ const readView = (): View => {
   try { return localStorage.getItem(VIEW_KEY) === 'board' ? 'board' : 'list' } catch { return 'list' }
 }
 
-export default function AssignmentView({ run, go, focusId }: Props) {
+export default function AssignmentView({ run, go, focusId, initialTag }: Props) {
   const assignments = useLiveQuery(listAssignments)
   const requesters = useLiveQuery(listRequesters) ?? []
   const notes = useLiveQuery(listNotes) ?? []
@@ -42,7 +44,7 @@ export default function AssignmentView({ run, go, focusId }: Props) {
   const [view, setViewState] = useState<View>(() => (focusId ? 'list' : readView()))
   const [filter, setFilter] = useState<Filter>(focusId ? 'all' : 'active')
   const [requester, setRequester] = useState('')
-  const [tag, setTag] = useState<string | null>(null)
+  const [tag, setTag] = useState<string | null>(initialTag ?? null)
   const [showArchive, setShowArchive] = useState(false)
   /** 상세 창 (이동해 온 업무는 바로 연다) */
   const [viewer, setViewer] = useState<{ id: string; mode: DetailMode } | null>(focusId ? { id: focusId, mode: 'view' } : null)

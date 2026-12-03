@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { STATUS_LABEL } from '../api/assignment'
-import { searchAll, type SearchResult } from '../db/store'
-import { datePart, formatDayTitle, timePart } from '../lib/date'
+import { scheduleDay, searchAll, type SearchResult } from '../db/store'
+import { formatDayTitle, timePart } from '../lib/date'
 import type { Go } from '../lib/nav'
 
 interface Props {
@@ -157,10 +157,10 @@ export default function SearchView({ go, query, onQuery: setQuery }: Props) {
           <Group title="일정" count={result.schedules.length}>
             {result.schedules.map((s) => row(
               s.id,
-              () => go({ tab: 'schedule', id: s.id, date: datePart(s.startAt) }),
+              () => go({ tab: 'schedule', id: s.id, date: scheduleDay(s) }),
               highlight(s.title, query),
               <>
-                {formatDayTitle(datePart(s.startAt))}{!s.allDay && ` ${timePart(s.startAt)}`}
+                {s.recurrence && '🔁 '}{formatDayTitle(scheduleDay(s))}{!s.allDay && ` ${timePart(s.startAt)}`}
                 {s.location && <> · 📍 {highlight(s.location, query)}</>}
               </>,
               snippet(s.memo, query),

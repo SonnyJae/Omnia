@@ -3,11 +3,12 @@ import type { Assignment } from '../api/assignment'
 import type { Schedule } from '../api/schedule'
 import type { Todo } from '../api/todo'
 import { useLiveQuery } from '../db/hooks'
-import { createTodo, loadToday, setAssignmentStatus, toggleTodo } from '../db/store'
-import { addDays, datePart, formatDayTitle, timePart, weekStart } from '../lib/date'
+import { createTodo, loadToday, moveOverdueTodosToToday, moveTodoDue, setAssignmentStatus, toggleTodo } from '../db/store'
+import { addDays, datePart, formatDayTitle, timePart, today as todayStr, weekStart } from '../lib/date'
 import { dueLabel, isOverdue } from '../lib/due'
 import { holidayName } from '../lib/holidays'
 import type { Go } from '../lib/nav'
+import ItemViewer, { type ViewTarget } from './ItemViewer'
 import StatusSelect from './StatusSelect'
 import WelcomeCard from './WelcomeCard'
 
@@ -16,11 +17,14 @@ interface Props {
   go: Go
 }
 
-function Section({ title, count, tone, children }: { title: string; count: number; tone?: string; children: ReactNode }) {
+function Section({ title, count, tone, action, children }: { title: string; count: number; tone?: string; action?: ReactNode; children: ReactNode }) {
   if (count === 0) return null
   return (
     <section className={`today-section ${tone ?? ''}`}>
-      <h3 className="panel-sub">{title} <span className="chip-count">{count}</span></h3>
+      <div className="section-head">
+        <h3 className="panel-sub">{title} <span className="chip-count">{count}</span></h3>
+        {action}
+      </div>
       <ul className="todo-list compact">{children}</ul>
     </section>
   )
@@ -56,6 +60,7 @@ export default function TodayView({ run, go }: Props) {
   const data = useLiveQuery(loadToday)
   const [welcomeDismissed, setWelcomeDismissed] = useState(readDismissed)
   const [quick, setQuick] = useState('')
+  const [viewer, setViewer] = useState<ViewTarget | null>(null)
   const [promptClosed, setPromptClosed] = useState(() => readKey(REVIEW_PROMPT_KEY))
   if (!data) return <p className="muted">불러오는 중…</p>
 
@@ -83,7 +88,7 @@ export default function TodayView({ run, go }: Props) {
     const title = quick.trim()
     if (!title) return
     setQuick('')
-    void run(() => createTodo({ title, dueDate: today, priority: 'MEDIUM', memo: null, recurrence: null, tags: [] }))
+    void run(() => createTodo({ title, dueDate: todayStr(), priority: 'MEDIUM', memo: null, recurrence: null, tags: [] }))
   }
   const overdueCount = data.overdueAssignments.length + data.overdueTodos.length
 
@@ -91,7 +96,7 @@ export default function TodayView({ run, go }: Props) {
     <li key={a.id} className="todo-item">
       <div className="todo-main">
         <StatusSelect status={a.status} onChange={(status) => run(() => setAssignmentStatus(a.id, status))} />
-        <span className="todo-title link" onClick={() => go({ tab: 'assignment', id: a.id })}>{a.title}</span>
+        <button type="button" className="todo-title title-button" onClick={() => setViewer({ kind: 'assignments', id: a.id })}>{a.title}</button>
         {a.checklist.length > 0 && (
           <span className="badge progress">☑ {a.checklist.filter((c) => c.done).length}/{a.checklist.length}</span>
         )}
@@ -108,10 +113,11 @@ export default function TodayView({ run, go }: Props) {
       <div className="todo-main">
         <input type="checkbox" checked={t.done} onChange={() => run(() => toggleTodo(t.id))} aria-label="완료" />
         <span className={`priority p-${t.priority.toLowerCase()}`} />
-        <span className="todo-title link" onClick={() => go({ tab: 'todo', id: t.id })}>{t.title}</span>
+        <button type="button" className="todo-title title-button" onClick={() => setViewer({ kind: 'todos', id: t.id })}>{t.title}</button>
         {t.dueDate
           ? <span className={`badge ${isOverdue(t.dueDate, t.done) ? 'overdue' : ''}`}>{dueLabel(t.dueDate)}</span>
           : <span className="muted small-text">마감 없음</span>}
+        <button type="button" className="ghost small" onClick={() => run(() => moveTodoDue(t.id, addDays(todayStr(), 1)))} title="마감일을 내일로 미루기">내일로</button>
       </div>
     </li>
   )
@@ -179,7 +185,11 @@ export default function TodayView({ run, go }: Props) {
 
       <div className="today-grid">
       <div className="today-col">
-      <Section title="⚠ 기한 지남" count={overdueCount} tone="danger">
+      <Section title="⚠ 기한 지남" count={overdueCount} tone="danger" action={data.overdueTodos.length > 0 && (
+        <button type="button" className="ghost small" onClick={() => run(moveOverdueTodosToToday)} title="기한이 지난 할 일의 마감일을 모두 오늘로">
+          할 일 {data.overdueTodos.length}개 오늘로
+        </button>
+      )}>
         {data.overdueAssignments.map(assignmentRow)}
         {data.overdueTodos.map(todoRow)}
       </Section>
@@ -189,7 +199,7 @@ export default function TodayView({ run, go }: Props) {
           <li key={`${s.id}:${s.occurrence ?? ''}`} className="todo-item">
             <div className="todo-main">
               <span className="time-label">{scheduleTime(s, today)}</span>
-              <span className="todo-title link" onClick={() => go({ tab: 'schedule', date: today, id: s.id })}>{s.title}</span>
+              <button type="button" className="todo-title title-button" onClick={() => setViewer({ kind: 'schedules', id: s.id, occurrence: s.occurrence })}>{s.title}</button>
               {s.location && <span className="muted small-text">📍 {s.location}</span>}
             </div>
           </li>
@@ -250,6 +260,7 @@ export default function TodayView({ run, go }: Props) {
       )}
       </div>
       </div>
+      {viewer && <ItemViewer key={viewer.id} target={viewer} onClose={() => setViewer(null)} run={run} go={go} />}
     </div>
   )
 }
