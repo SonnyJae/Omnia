@@ -126,9 +126,17 @@ button.danger { color: var(--danger); }
 .todo-item { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
 .todo-item.editing { padding: 0; border: none; }
 .todo-item.done .todo-title { text-decoration: line-through; color: var(--muted); }
-.todo-main { display: flex; align-items: center; gap: 10px; }
+/* 좁으면 제목을 찌그러뜨리지 않고 뒤쪽(배지·버튼)을 다음 줄로 내린다 */
+.todo-main { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.todo-main > .actions { margin-left: auto; flex-shrink: 0; }
+.todo-main > .actions button { white-space: nowrap; }
 .todo-main input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--accent); flex-shrink: 0; }
-.todo-title { flex: 1; min-width: 0; cursor: default; word-break: break-word; }
+/* 최소 너비가 없으면 긴 제목이 한 글자 폭까지 줄어 세로로 보인다 */
+.todo-title { flex: 1 1 9em; min-width: min(9em, 100%); cursor: default; overflow-wrap: anywhere; }
+/* 짧은 제목은 글자 폭만큼만 차지해 한 줄로 남게 (미지원 브라우저는 위의 9em) */
+@supports (min-width: calc-size(max-content, min(size, 9em))) {
+  .todo-title { flex-basis: 0; min-width: calc-size(max-content, min(size, 9em)); }
+}
 .memo-mark { margin-left: 6px; font-size: 0.85rem; cursor: pointer; }
 /* 비워 둘 수 있는 날짜 칸: 터치 기기(모바일)는 빈 칸이 공백으로 보여서 안내 문구를 겹쳐 보여 준다 */
 .date-field { position: relative; display: inline-flex; align-items: center; }
@@ -314,7 +322,7 @@ button.badge.progress { background: transparent; min-height: 0; }
 .board-card-title { display: flex; align-items: center; gap: 6px; }
 .board-card-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 0.8rem; color: var(--muted); }
 .board-empty { text-align: center; margin: auto 0; }
-.link-button { background: none; border: none; padding: 0; text-align: left; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+.link-button { min-width: 0; overflow-wrap: anywhere; background: none; border: none; padding: 0; text-align: left; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
 .link-button:hover { text-decoration: underline; }
 @media (max-width: 520px) { .board { grid-template-columns: repeat(4, 78vw); scroll-snap-type: x mandatory; } .board-col { scroll-snap-align: start; } }
 
@@ -545,7 +553,7 @@ button:disabled { opacity: 0.5; cursor: default; }
   flex-shrink: 0;
   cursor: pointer;
 }
-.assignment-meta { display: flex; gap: 12px; margin: 4px 0 0 2px; font-size: 0.8rem; color: var(--muted); }
+.assignment-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0 0 2px; font-size: 0.8rem; color: var(--muted); }
 .todo-item.assignment.done .todo-title { text-decoration: line-through; color: var(--muted); }
 .overdue-text { color: var(--danger); }
 .memo-heading { font-size: 0.78rem; font-weight: 600; color: var(--muted); margin: 6px 0 2px; }
@@ -721,7 +729,6 @@ mark { background: color-mix(in srgb, var(--medium) 45%, transparent); color: in
   .tabs { gap: 4px; }
   .upcoming-day { flex-direction: column; gap: 4px; }
 
-  .todo-main { flex-wrap: wrap; }
   .memo { margin-left: 0; }
 
   /* 날짜·시간 입력: 남은 너비를 나눠 쓰되 값이 잘리지 않는 최소 너비는 지킨다.
