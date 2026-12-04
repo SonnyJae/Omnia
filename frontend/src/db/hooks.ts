@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { listCalendar, subscribe } from './store'
-import { themeStore, type ThemePref } from '../lib/theme'
+import { themeStore, type Accent, type ThemePref } from '../lib/theme'
 import { useToday } from '../lib/useToday'
 import { syncStore } from './sync'
 
@@ -35,9 +35,9 @@ export function useSyncState() {
   return useSyncExternalStore(syncStore.subscribe, syncStore.get)
 }
 
-/** 테마 설정과 실제 다크 여부 */
-export function useTheme(): { pref: ThemePref; dark: boolean } {
+/** 테마 설정, 실제 다크 여부, 강조색 */
+export function useTheme(): { pref: ThemePref; dark: boolean; accent: Accent } {
   const snapshot = useSyncExternalStore(themeStore.subscribe, themeStore.get)
-  const [pref, mode] = snapshot.split(':') as [ThemePref, string]
-  return { pref, dark: mode === 'dark' }
+  const [pref, mode, accent] = snapshot.split(':') as [ThemePref, string, Accent]
+  return { pref, dark: mode === 'dark', accent }
 }

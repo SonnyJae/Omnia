@@ -12,7 +12,7 @@ const SECTIONS: { id: string; label: string; desktopOnly?: boolean }[] = [
   { id: 'set-data', label: '백업·옮기기' },
 ]
 import { useSyncState, useTheme } from '../db/hooks'
-import { setTheme, type ThemePref } from '../lib/theme'
+import { ACCENTS, setAccent, setTheme, type ThemePref } from '../lib/theme'
 import { syncLabel, syncNow, testServer, updateSyncConfig } from '../db/sync'
 import { exportToFile, importFromFile, importMessage } from '../lib/backup'
 import { isDesktop, isNative, isStandalone } from '../lib/platform'
@@ -109,6 +109,21 @@ export default function SettingsView({ run, go }: Props) {
               onClick={() => setTheme(o.value)}
             >
               {o.label}
+            </button>
+          ))}
+        </div>
+        <p className="muted accent-label" id="accent-label">색깔</p>
+        <div className="accent-options" role="radiogroup" aria-labelledby="accent-label">
+          {ACCENTS.map((a) => (
+            <button
+              key={a.value}
+              role="radio"
+              aria-checked={theme.accent === a.value}
+              className={theme.accent === a.value ? 'active' : ''}
+              onClick={() => setAccent(a.value)}
+            >
+              <span className={theme.dark ? 'accent-swatch dark' : 'accent-swatch'} data-accent={a.value} aria-hidden="true" />
+              {a.label}
             </button>
           ))}
         </div>

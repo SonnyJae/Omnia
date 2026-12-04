@@ -4,7 +4,11 @@
   --text: #1f1f1f;
   --muted: #666666; /* 배경 위에서 4.5:1 이상 유지 */
   --border: #e4e2dc;
-  --accent: #3b6e5a;
+  /* 강조색: 기본 초록. 설정에서 고르면 아래 [data-accent] 값으로 바뀐다 */
+  --accent-light: #3b6e5a;
+  --accent-dark: #7fb69e;
+  --accent: var(--accent-light);
+  --done: #3b6e5a; /* 완료 상태 — 강조색을 바꿔도 접수(파랑)·진행중(주황)과 구분되게 초록 고정 */
   --danger: #c0392b;
   --high: #e05a47;
   --medium: #e8b04a;
@@ -40,12 +44,13 @@
   --text: #ececec;
   --muted: #a3a3a3;
   --border: #353535;
-  --accent: #7fb69e;
+  --accent: var(--accent-dark);
+  --done: #7fb69e;
   --danger: #e57366;
   --sat: #7aa7e0;
   --sun: #f08b7d;
   --progress: #e39a4f;
-  --on-accent: #10241b; /* 밝은 민트 배경엔 흰 글씨보다 짙은 글씨가 잘 보임 */
+  --on-accent: color-mix(in srgb, var(--accent) 15%, #000); /* 밝은 강조색 배경엔 흰 글씨보다 짙은 글씨가 잘 보임 */
   color-scheme: dark;
 }
 
@@ -56,15 +61,25 @@
     --text: #ececec;
     --muted: #a3a3a3;
     --border: #353535;
-    --accent: #7fb69e;
+    --accent: var(--accent-dark);
+    --done: #7fb69e;
     --danger: #e57366;
     --sat: #7aa7e0;
     --sun: #f08b7d;
     --progress: #e39a4f;
-    --on-accent: #10241b;
+    --on-accent: color-mix(in srgb, var(--accent) 15%, #000);
     color-scheme: dark;
   }
 }
+
+/* 강조색 (설정 → 테마). 목록은 lib/theme.ts 의 ACCENTS 와 같게. 글자 대비 4.5:1 이상 유지 */
+[data-accent='green'] { --accent-light: #3b6e5a; --accent-dark: #7fb69e; }
+[data-accent='teal'] { --accent-light: #1f6b78; --accent-dark: #74b8c4; }
+[data-accent='blue'] { --accent-light: #2a5f9e; --accent-dark: #86b0e6; }
+[data-accent='purple'] { --accent-light: #70509a; --accent-dark: #bfa3e2; }
+[data-accent='pink'] { --accent-light: #a33f6b; --accent-dark: #e79bbd; }
+[data-accent='brown'] { --accent-light: #7a5638; --accent-dark: #d0aa85; }
+[data-accent='gray'] { --accent-light: #4f5761; --accent-dark: #b3bcc7; }
 
 /* 테마 전환 시 부드럽게 */
 body, .card, .todo-item, .todo-form, .calendar, .note-card, .tabs, input, select, textarea {
@@ -78,6 +93,14 @@ body, .card, .todo-item, .todo-form, .calendar, .note-card, .tabs, input, select
 .segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; padding: 3px; gap: 2px; background: var(--surface); flex-wrap: wrap; }
 .segmented button { background: transparent; padding: 6px 12px; color: var(--muted); }
 .segmented button.active { background: var(--accent); color: var(--on-accent); }
+
+/* 강조색 선택 (설정) */
+.settings .card .accent-label { margin: 14px 0 6px; }
+.accent-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.accent-options button { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); }
+.accent-options button.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.accent-swatch { width: 20px; height: 20px; border-radius: 50%; background: var(--accent-light); }
+.accent-swatch.dark { background: var(--accent-dark); }
 
 * { box-sizing: border-box; }
 ::placeholder { color: var(--muted); opacity: 1; }
@@ -389,7 +412,7 @@ button.tag { border: none; cursor: pointer; font: inherit; font-size: 0.78rem; }
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.25); font-size: 0.92rem; animation: undo-in 0.18s ease-out;
 }
 .undo-message { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.undo-action { background: none; border: none; color: #8fd1b4; font-weight: 700; padding: 4px 6px; cursor: pointer; white-space: nowrap; }
+.undo-action { background: none; border: none; color: var(--accent-dark); font-weight: 700; padding: 4px 6px; cursor: pointer; white-space: nowrap; }
 .undo-close { background: none; border: none; color: inherit; opacity: 0.6; padding: 4px; cursor: pointer; }
 @keyframes undo-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @media (prefers-reduced-motion: reduce) { .undo-toast { animation: none; } }
@@ -505,7 +528,7 @@ button.tag { border: none; cursor: pointer; font: inherit; font-size: 0.78rem; }
 .st-received { --st-color: var(--sat); }
 .st-in_progress { --st-color: var(--progress); }
 .st-on_hold { --st-color: var(--muted); }
-.st-done { --st-color: var(--accent); }
+.st-done { --st-color: var(--done); }
 
 .cal-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; font-size: 0.75rem; color: var(--muted); }
 .cal-legend span { display: inline-flex; align-items: center; gap: 4px; }
