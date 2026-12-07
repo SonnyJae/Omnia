@@ -305,9 +305,24 @@ button.badge.progress { background: transparent; min-height: 0; }
 .memo-toolbar { display: flex; flex-wrap: wrap; gap: 4px; }
 .memo-toolbar button { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 2px 8px; font-size: 0.8rem; color: var(--muted); cursor: pointer; }
 .memo-toolbar button:hover { color: var(--text); border-color: var(--accent); }
-.memo-editor textarea { width: 100%; box-sizing: border-box; }
-.memo-preview { border: 1px dashed var(--border); border-radius: 8px; padding: 6px 10px; background: color-mix(in srgb, var(--accent) 4%, transparent); }
-.memo-preview-label { display: block; font-size: 0.72rem; color: var(--muted); margin-bottom: 2px; }
+/* 글 칸은 내용만큼 늘어나되(지원 브라우저) 화면의 일정 높이까지만 — 넘으면 칸 안에서 스크롤 */
+.memo-editor textarea { width: 100%; box-sizing: border-box; field-sizing: content; min-height: 4.5em; max-height: 45vh; }
+.modal .memo-editor textarea { max-height: 60vh; }
+.modal .note-form .memo-editor textarea { min-height: 10em; }
+.memo-preview { border: 1px dashed var(--border); border-radius: 8px; padding: 6px 10px; background: color-mix(in srgb, var(--accent) 4%, transparent); max-height: 45vh; overflow-y: auto; }
+.modal .memo-preview { max-height: 60vh; }
+.memo-toolbar .memo-preview-toggle { margin-left: auto; }
+.memo-toolbar .memo-preview-toggle.on { color: var(--accent); border-color: var(--accent); }
+.memo-toolbar button:disabled { opacity: 0.45; cursor: default; }
+/* 창(수정·새 메모·상세) 안에서는 긴 내용을 내려도 서식 버튼은 위에, 저장·취소 버튼은 아래에 붙어 있게 */
+.modal .memo-toolbar { position: sticky; top: -18px; z-index: 2; background: var(--surface); padding: 6px 0; margin-top: -6px; }
+.modal form > .form-row:last-child,
+.modal .note-detail-foot { position: sticky; bottom: -18px; z-index: 2; background: var(--surface); padding: 10px 0 12px; margin-bottom: -12px; border-top: 1px solid var(--border); }
+@media (max-width: 520px) {
+  .modal .memo-toolbar { top: calc(-14px - var(--safe-top)); }
+  .modal form > .form-row:last-child,
+  .modal .note-detail-foot { bottom: calc(-14px - var(--safe-bottom)); padding-bottom: calc(12px + var(--safe-bottom)); }
+}
 .ghost.small.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 
 /* 보기 전환 (작은 세그먼트) */

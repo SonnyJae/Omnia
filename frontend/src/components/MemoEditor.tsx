@@ -41,6 +41,8 @@ export default function MemoEditor({ value, onChange, placeholder, rows = 4, aut
   const [files, setFiles] = useState(() => split().files)
   const [fileState, setFileState] = useState<{ busy?: boolean; error?: string }>({})
   const fileInput = useRef<HTMLInputElement>(null)
+  /** 쓰기 ↔ 미리보기 전환 (미리보기를 글 아래에 늘 붙이면 긴 메모가 두 배로 길어지므로) */
+  const [previewing, setPreviewing] = useState(false)
   const [showChecklist, setShowChecklist] = useState(() => split().tasks.length > 0)
   /** ☐ 체크를 누를 때마다 체크 목록의 새 항목 칸으로 커서 */
   const [focusTick, setFocusTick] = useState(0)
@@ -57,6 +59,7 @@ export default function MemoEditor({ value, onChange, placeholder, rows = 4, aut
     setFileState((p) => (p.error ? {} : p))
     setTasks(s.tasks)
     setShowChecklist(s.tasks.length > 0)
+    setPreviewing(false) // 저장 후 비운 칸에 다음 메모를 쓸 때는 쓰기부터
   }, [value, checklist, allowFiles])
 
   const emit = (nextText: string, nextTasks: TaskItem[], nextFiles = files) => {
@@ -161,15 +164,16 @@ export default function MemoEditor({ value, onChange, placeholder, rows = 4, aut
     setFocusTick((n) => n + 1)
   }
 
-  const showPreview = text.trim() !== '' && FORMATTED.test(text)
+  const canPreview = text.trim() !== '' && FORMATTED.test(text)
+  const preview = previewing && canPreview
 
   return (
     <div className="memo-editor">
       <div className="memo-toolbar" role="toolbar" aria-label="서식">
-        <button type="button" onClick={() => wrap('**', '**', '굵은 글씨')} title="굵게"><b>B</b> 굵게</button>
-        <button type="button" onClick={toggleList} title="목록">• 목록</button>
-        {checklist && <button type="button" onClick={addChecklist} title="체크 목록">☐ 체크</button>}
-        <button type="button" onClick={() => wrap('[', '](https://)', '링크 이름')} title="링크 (괄호 안에 주소를 넣으세요)">🔗 링크</button>
+        <button type="button" onClick={() => wrap('**', '**', '굵은 글씨')} disabled={preview} title="굵게"><b>B</b> 굵게</button>
+        <button type="button" onClick={toggleList} disabled={preview} title="목록">• 목록</button>
+        {checklist && <button type="button" onClick={addChecklist} disabled={preview} title="체크 목록">☐ 체크</button>}
+        <button type="button" onClick={() => wrap('[', '](https://)', '링크 이름')} disabled={preview} title="링크 (괄호 안에 주소를 넣으세요)">🔗 링크</button>
         {allowFiles && (
           <>
             <button type="button" onClick={() => fileInput.current?.click()} disabled={fileState.busy} title="사진·파일 넣기 (캡처한 화면은 Ctrl+V)">
@@ -178,26 +182,37 @@ export default function MemoEditor({ value, onChange, placeholder, rows = 4, aut
             <input ref={fileInput} type="file" multiple hidden onChange={onPick} />
           </>
         )}
+        {canPreview && (
+          <button
+            type="button"
+            className={`memo-preview-toggle ${preview ? 'on' : ''}`}
+            onClick={() => setPreviewing((v) => !v)}
+            aria-pressed={preview}
+            title="서식이 실제로 어떻게 보이는지 (다시 누르면 쓰기)"
+          >
+            {preview ? '✏️ 쓰기' : '👁 미리보기'}
+          </button>
+        )}
       </div>
-      <textarea
-        ref={ref}
-        placeholder={placeholder}
-        rows={rows}
-        value={text}
-        onChange={(e) => changeText(e.target.value)}
-        autoFocus={autoFocus}
-        onPaste={onPaste}
-      />
+      {preview ? (
+        <div className="memo-preview">
+          <Markdown text={text} />
+        </div>
+      ) : (
+        <textarea
+          ref={ref}
+          placeholder={placeholder}
+          rows={rows}
+          value={text}
+          onChange={(e) => changeText(e.target.value)}
+          autoFocus={autoFocus}
+          onPaste={onPaste}
+        />
+      )}
       {fileState.error && <p className="error">{fileState.error}</p>}
       {files.length > 0 && (
         <div className="file-strip">
           {files.map((f) => <FileThumb key={f.id} file={f} onRemove={() => changeFiles(files.filter((x) => x.id !== f.id))} />)}
-        </div>
-      )}
-      {showPreview && (
-        <div className="memo-preview">
-          <span className="memo-preview-label">미리보기</span>
-          <Markdown text={text} />
         </div>
       )}
       {checklist && showChecklist && (
