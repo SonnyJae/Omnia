@@ -84,7 +84,7 @@ export default function TodoForm({ initial, submitLabel = '추가', onSubmit, on
   }
 
   return (
-    <form className={`todo-form ${compact ? 'compact' : ''}`} onSubmit={handleSubmit} {...formProps}>
+    <form className={`todo-form ${compact ? 'compact' : ''}`} onSubmit={handleSubmit} data-new-item={onCancel ? undefined : ''} {...formProps}>
       <input
         className="title-input"
         placeholder="+ 새 할 일"

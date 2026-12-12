@@ -160,6 +160,7 @@ export default function TodayView({ run, go }: Props) {
           onChange={(e) => setQuick(e.target.value)}
           placeholder="+ 오늘 할 일 바로 추가 (Enter)"
           aria-label="오늘 할 일 추가"
+          data-new-item
         />
         {quick.trim() && <button type="submit" className="primary small">추가</button>}
       </form>

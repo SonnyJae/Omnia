@@ -70,7 +70,7 @@ export default function NoteForm({ initial, allTags, defaultTags = [], submitLab
   const linkCount = form.links?.length ?? 0
 
   return (
-    <form className="todo-form note-form" onSubmit={handleSubmit}>
+    <form className="todo-form note-form" onSubmit={handleSubmit} data-new-item={onCancel ? undefined : ''}>
       {showTitle && (
         <input
           className="title-input"

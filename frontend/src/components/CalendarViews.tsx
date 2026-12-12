@@ -4,6 +4,7 @@ import type { ScheduleOccurrence } from '../api/schedule'
 import { useCalendar } from '../db/hooks'
 import { WEEKDAYS, addDays, datePart, formatDayTitle, timePart, today } from '../lib/date'
 import { holidayName } from '../lib/holidays'
+import { minutesOf, useWeekDrag, type WeekDrag } from '../lib/useWeekDrag'
 import { useWeekSpan, weekDays } from '../lib/weekSpan'
 
 interface ViewProps {
@@ -15,13 +16,17 @@ interface ViewProps {
   onOpenItem?: (kind: 'assignments' | 'todos', id: string) => void
   /** 주 보기: 빈 시간칸을 눌렀을 때 ('HH:mm') */
   onSlot?: (day: string, time: string) => void
+  /** 주 보기: 일정을 끌어 다른 날짜·시각(분)에 놓았을 때 */
+  onMove?: (s: ScheduleOccurrence, day: string, start: number) => void
 }
 
 const HOUR_PX = 40
+/** 왼쪽 시각 칸 폭 (index.css 의 .week-grid 와 같게) */
+const GUTTER_PX = 40
 const SCROLL_TO_HOUR = 7
 const MIN_EVENT_MIN = 25
 
-const minutesOf = (dt: string) => Number(dt.slice(11, 13)) * 60 + Number(dt.slice(14, 16))
+const clock = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
 /** 누른 높이 → 30분 단위 시각 */
 function slotTime(y: number) {
   const half = Math.max(0, Math.min(47, Math.floor((y / HOUR_PX) * 2)))
@@ -57,10 +62,12 @@ function layout(events: ScheduleOccurrence[]) {
 }
 
 /** 주간 보기: 위에는 하루 종일·여러 날 일정과 기한, 아래는 시간대 격자 */
-export function CalendarWeek({ selected, onSelect, onOpen, onSlot }: ViewProps) {
+export function CalendarWeek({ selected, onSelect, onOpen, onSlot, onMove }: ViewProps) {
   const days = weekDays(selected, useWeekSpan())
   const data = useCalendar(days[0], days[days.length - 1])
   const scroller = useRef<HTMLDivElement>(null)
+  const grid = useRef<HTMLDivElement>(null)
+  const { drag, begin } = useWeekDrag({ days, hourPx: HOUR_PX, gutterPx: GUTTER_PX, grid, scroller, onMove })
   const todayStr = today()
   const [now, setNow] = useState(() => new Date())
 
@@ -114,7 +121,7 @@ export function CalendarWeek({ selected, onSelect, onOpen, onSlot }: ViewProps) 
       </div>
 
       <div className="week-scroll" ref={scroller}>
-        <div className="week-grid" style={{ height: 24 * HOUR_PX }}>
+        <div className={`week-grid ${drag ? 'moving' : ''}`} ref={grid} style={{ height: 24 * HOUR_PX }}>
           <div className="week-gutter">
             {Array.from({ length: 24 }, (_, h) => (
               <span key={h} className="week-hour" style={{ top: h * HOUR_PX }}>{h === 0 ? '' : `${h}시`}</span>
@@ -137,9 +144,10 @@ export function CalendarWeek({ selected, onSelect, onOpen, onSlot }: ViewProps) 
                   return (
                     <div
                       key={keyOf(s)}
-                      className="week-event"
+                      className={`week-event ${drag && keyOf(drag.schedule) === keyOf(s) ? 'dragging' : ''}`}
                       role="button"
                       tabIndex={0}
+                      onPointerDown={(e) => begin(e, s)}
                       onClick={(e) => { e.stopPropagation(); onSelect(d); onOpen?.(s) }}
                       onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onOpen?.(s) } }}
                       style={{ top, height, left: `${(p.col / p.cols) * 100}%`, width: `${100 / p.cols}%` }}
@@ -150,11 +158,26 @@ export function CalendarWeek({ selected, onSelect, onOpen, onSlot }: ViewProps) 
                     </div>
                   )
                 })}
+                {drag?.day === d && <WeekDragGhost drag={drag} />}
               </div>
             )
           })}
         </div>
       </div>
+    </div>
+  )
+}
+
+/** 끄는 동안 놓일 자리와 새 시각을 보여 준다 */
+function WeekDragGhost({ drag: { schedule: s, start } }: { drag: WeekDrag }) {
+  const duration = minutesOf(s.endAt) - minutesOf(s.startAt)
+  return (
+    <div
+      className="week-event week-ghost"
+      style={{ top: (start / 60) * HOUR_PX, height: (Math.max(duration, MIN_EVENT_MIN) / 60) * HOUR_PX, left: 0, width: '100%' }}
+    >
+      <span className="week-event-time">{clock(start)}</span>
+      <span className="week-event-title">{s.title}</span>
     </div>
   )
 }

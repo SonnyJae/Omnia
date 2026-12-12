@@ -88,7 +88,7 @@ export default function AssignmentForm({ initial, requesters, submitLabel = '추
   }
 
   return (
-    <form className={`todo-form ${compact ? 'compact' : ''}`} onSubmit={handleSubmit} {...formProps}>
+    <form className={`todo-form ${compact ? 'compact' : ''}`} onSubmit={handleSubmit} data-new-item={onCancel ? undefined : ''} {...formProps}>
       <input
         className="title-input"
         placeholder="+ 새 업무 (무엇을)"

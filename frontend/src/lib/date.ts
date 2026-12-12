@@ -23,6 +23,10 @@ export function monthGrid(year: number, month: number): string[] {
   )
 }
 
+/** 로컬 일시 문자열('YYYY-MM-DDTHH:mm:ss')에 분 더하기 */
+export const addMinutes = (dt: string, n: number) =>
+  n === 0 ? dt : new Date(Date.parse(`${dt}Z`) + n * 60_000).toISOString().slice(0, 19)
+
 /** 'YYYY-MM-DDTHH:mm:ss' → 날짜 / 시각(HH:mm) */
 export const datePart = (dt: string) => dt.slice(0, 10)
 export const timePart = (dt: string) => dt.slice(11, 16)

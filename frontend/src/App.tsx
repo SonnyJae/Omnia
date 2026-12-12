@@ -18,6 +18,7 @@ import { onBack, startBackButton } from './lib/backButton'
 import { startNotifier } from './lib/notifier'
 import { desktop } from './lib/platform'
 import type { NavTarget, Tab } from './lib/nav'
+import { keyHint, startShortcuts, TAB_KEYS } from './lib/shortcuts'
 import { toggleTheme } from './lib/theme'
 
 /** 하단(모바일)/상단 탭. 검색·설정은 헤더 아이콘으로 */
@@ -86,6 +87,8 @@ export default function App() {
 
   // 알림 (데스크톱 토스트 / 안드로이드 예약 / 브라우저) — 누르면 해당 화면으로
   useEffect(() => startNotifier(go), [go])
+  // 데스크톱: 키보드 단축키
+  useEffect(() => startShortcuts(go), [go])
   useEffect(() => desktop?.onNavigate?.((target) => go(target as NavTarget)), [go])
 
   // 이동 대상 항목으로 스크롤 + 잠깐 강조 (데이터가 비동기로 그려지므로 몇 프레임 재시도)
@@ -121,7 +124,7 @@ export default function App() {
         <span className="spacer" />
         <nav className="tabs">
           {TABS.map((t) => (
-            <button key={t.key} className={`tab ${tab === t.key ? 'active' : ''}`} onClick={() => go({ tab: t.key })}>
+            <button key={t.key} className={`tab ${tab === t.key ? 'active' : ''}`} onClick={() => go({ tab: t.key })} title={keyHint(String(TAB_KEYS.indexOf(t.key) + 1))}>
               {t.label}
             </button>
           ))}
@@ -147,7 +150,7 @@ export default function App() {
           className={`ghost icon-btn ${tab === 'search' ? 'active' : ''}`}
           onClick={() => go({ tab: 'search' })}
           aria-label="검색"
-          title="검색"
+          title={['검색', keyHint('F')].filter(Boolean).join(' · ')}
         >
           🔍<span className="side-label">검색</span>
         </button>

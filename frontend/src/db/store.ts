@@ -4,7 +4,7 @@ import type { Note, NoteInput } from '../api/note'
 import { KINDS, type Kind, type SyncItems, type SyncResponse } from '../api/sync'
 import type { Schedule, ScheduleInput, ScheduleOccurrence } from '../api/schedule'
 import type { Todo, TodoInput, TodoStatus } from '../api/todo'
-import { addDays, datePart, localDate, today as todayStr, weekStart } from '../lib/date'
+import { addDays, addMinutes, datePart, localDate, timePart, today as todayStr, weekStart } from '../lib/date'
 import { daysBetween, keepPattern, nextDue, normalizeRule, occurrencesBetween, upcomingDay } from '../lib/recurrence'
 import { clearTasks, toggleTask } from '../lib/markdownTasks'
 import { forgetUndo, recordUndo, showUndo } from '../lib/undo'
@@ -292,14 +292,17 @@ export async function updateScheduleOccurrence(id: string, occurrence: string, i
 
 /**
  * 캘린더에서 일정 옮기기: fromDay 칸에서 toDay 칸으로 끌어 놓은 만큼 날짜를 민다 (시각·길이 유지).
+ * 주 보기에서는 시각도 shiftMin 분만큼 민다.
  * 반복 일정의 한 회차면 그 회차만 빼고(건너뛸 날짜) 옮긴 날짜에 따로 하나 만든다.
  */
-export async function moveSchedule(id: string, fromDay: string, toDay: string, occurrence?: string) {
+export async function moveSchedule(id: string, fromDay: string, toDay: string, occurrence?: string, shiftMin = 0) {
   const shift = daysBetween(fromDay, toDay)
-  if (shift === 0) return
+  if (shift === 0 && shiftMin === 0) return
   const cur = await getOne<Schedule>('schedules', id)
   if (!cur) return
-  const move = (dt: string) => addDays(datePart(dt), shift) + dt.slice(10)
+  const move = (dt: string) => addMinutes(addDays(datePart(dt), shift) + dt.slice(10), shiftMin)
+  const day = toDay.slice(5).replace('-', '/')
+  const message = shiftMin ? `일정을 ${day} ${timePart(move(cur.startAt))}에 옮겨 놓았어요` : `${day}로 옮겼어요`
   if (normalizeRule(cur.recurrence) && occurrence) {
     const span = daysBetween(datePart(cur.startAt), datePart(cur.endAt))
     const startAt = occurrence + cur.startAt.slice(10)
@@ -307,10 +310,10 @@ export async function moveSchedule(id: string, fromDay: string, toDay: string, o
     await detachOccurrence(cur, occurrence, {
       title: cur.title, allDay: cur.allDay, location: cur.location, memo: cur.memo, recurrence: null,
       startAt: move(startAt), endAt: move(endAt),
-    }, `${toDay.slice(5).replace('-', '/')}로 옮겼어요 (이 날만)`)
+    }, `${message} (이 날만)`)
     return
   }
-  await undoable('schedules', id, `${toDay.slice(5).replace('-', '/')}로 옮겼어요`, { startAt: move(cur.startAt), endAt: move(cur.endAt) })
+  await undoable('schedules', id, message, { startAt: move(cur.startAt), endAt: move(cur.endAt) })
 }
 
 /** 반복 일정을 from~to 에 걸친 회차들로 펼친다 (반복 없는 일정은 그대로, 기간 밖이면 제외) */

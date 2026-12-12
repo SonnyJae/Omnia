@@ -132,7 +132,7 @@ export default function ScheduleForm({ single, initial, defaultDate, slot = null
   }
 
   return (
-    <form className={`todo-form ${compact ? 'compact' : ''}`} onSubmit={handleSubmit} {...formProps}>
+    <form className={`todo-form ${compact ? 'compact' : ''}`} onSubmit={handleSubmit} data-new-item={onCancel ? undefined : ''} {...formProps}>
       <input
         ref={titleInput}
         className="title-input"

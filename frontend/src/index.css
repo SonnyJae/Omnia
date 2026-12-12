@@ -343,6 +343,12 @@ button.badge.progress { background: transparent; min-height: 0; }
   background: color-mix(in srgb, var(--accent) 94%, transparent); color: var(--on-accent); border: 1px solid var(--surface);
   font-size: 0.75rem; line-height: 1.25; z-index: 1;
 }
+@media (hover: hover) {
+  .week-event { cursor: grab; user-select: none; }
+}
+.week-event.dragging { opacity: 0.35; }
+.week-ghost { z-index: 3; pointer-events: none; box-shadow: 0 4px 14px rgb(0 0 0 / 0.25); }
+.week-grid.moving, .week-grid.moving * { cursor: grabbing; }
 .week-event-time { display: block; font-weight: 700; font-size: 0.7rem; }
 .week-event-title { display: block; word-break: break-all; }
 

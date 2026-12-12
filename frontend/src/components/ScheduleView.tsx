@@ -13,6 +13,7 @@ import type { Go } from '../lib/nav'
 import { isOverdue } from '../lib/due'
 import { holidayName } from '../lib/holidays'
 import { useToday } from '../lib/useToday'
+import { minutesOf } from '../lib/useWeekDrag'
 import { useWeekSpan, weekDays } from '../lib/weekSpan'
 import { DragHandle, DraggableChip, DroppableDay, type DragItem } from './CalendarDnd'
 import { CalendarAgenda, CalendarWeek } from './CalendarViews'
@@ -152,6 +153,12 @@ export default function ScheduleView({ run, go, initialDate, focusId }: Props) {
     })
   }
 
+  /** 주 보기에서 끌어 놓은 날짜·시각으로 (반복 일정은 그 회차만) */
+  const moveInWeek = (s: ScheduleOccurrence, day: string, start: number) => void run(async () => {
+    await moveSchedule(s.id, datePart(s.startAt), day, s.occurrence, start - minutesOf(s.startAt))
+    selectDay(day)
+  })
+
   const span = useWeekSpan()
   const week = weekDays(selected, span)
   const todayStr = today()
@@ -200,7 +207,7 @@ export default function ScheduleView({ run, go, initialDate, focusId }: Props) {
           </div>
           <button className="ghost small" onClick={goToday}>오늘</button>
         </div>
-        {mode === 'week' && <CalendarWeek selected={selected} onSelect={selectDay} onOpen={openSchedule} onSlot={(_day, time) => setSlot({ time })} />}
+        {mode === 'week' && <CalendarWeek selected={selected} onSelect={selectDay} onOpen={openSchedule} onSlot={(_day, time) => setSlot({ time })} onMove={moveInWeek} />}
         {mode === 'list' && (
           <CalendarAgenda selected={selected} onSelect={selectDay} onOpen={openSchedule} onOpenItem={(kind, id) => setViewer({ kind, id })} />
         )}
