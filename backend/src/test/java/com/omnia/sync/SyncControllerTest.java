@@ -107,6 +107,38 @@ class SyncControllerTest {
                 .andExpect(jsonPath("$.rejected[0]").value(empty));
     }
 
+    @Test
+    void todoDetailsRoundTripAndKeptForOldClients() throws Exception {
+        String id = UUID.randomUUID().toString();
+        sync("""
+                {"todos":[{"id":"%s","title":"보고서","done":false,"dueDate":"2026-12-15","dueTime":"14:30",
+                           "status":"IN_PROGRESS","result":"초안 완료","checklist":[{"text":" 자료 수집 ","done":true},{"text":"","done":false}],
+                           "editedAt":"2026-12-01T01:00:00Z"}]}
+                """.formatted(id))
+                .andExpect(jsonPath("$.todos[0].dueTime").value("14:30:00"))
+                .andExpect(jsonPath("$.todos[0].status").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.todos[0].result").value("초안 완료"))
+                .andExpect(jsonPath("$.todos[0].checklist.length()").value(1))
+                .andExpect(jsonPath("$.todos[0].checklist[0].text").value("자료 수집"));
+
+        // 이 기능 이전 앱이 보낸 수정(자세히 항목 없음)은 자세히 값을 지우지 않는다
+        sync("""
+                {"todos":[{"id":"%s","title":"보고서 v2","done":false,"dueDate":"2026-12-15","editedAt":"2026-12-01T02:00:00Z"}]}
+                """.formatted(id))
+                .andExpect(jsonPath("$.todos[0].title").value("보고서 v2"))
+                .andExpect(jsonPath("$.todos[0].status").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.todos[0].checklist.length()").value(1));
+
+        // 마감일이 없으면 마감 시각도 없다, '대기'는 null
+        sync("""
+                {"todos":[{"id":"%s","title":"보고서 v3","done":false,"dueTime":"09:00","status":"TODO","checklist":[],
+                           "editedAt":"2026-12-01T03:00:00Z"}]}
+                """.formatted(id))
+                .andExpect(jsonPath("$.todos[0].dueTime").doesNotExist())
+                .andExpect(jsonPath("$.todos[0].status").doesNotExist())
+                .andExpect(jsonPath("$.todos[0].checklist.length()").value(0));
+    }
+
     private ResultActions sync(String json) throws Exception {
         return mvc.perform(post("/api/sync").contentType(MediaType.APPLICATION_JSON).content(json))
                 .andExpect(status().isOk());

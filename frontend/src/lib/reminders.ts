@@ -113,5 +113,22 @@ export async function computeReminders(s: NotifySettings, from: number, to: numb
     }
   }
 
+  // 마감 시각을 넣은 할 일도 같은 설정(마감 시각 전 알림)으로
+  if (s.assignmentDue.enabled) {
+    for (const t of openTodos) {
+      if (!t.dueDate || !t.dueTime) continue
+      const due = localTime(t.dueDate, t.dueTime.slice(0, 5))
+      const lead = s.assignmentDue.minutesBefore
+      push({
+        key: `todo:${t.id}:${t.dueDate}T${t.dueTime.slice(0, 5)}`,
+        at: due - lead * 60_000,
+        title: lead ? `할 일 마감 ${lead}분 전: ${t.title}` : `할 일 마감: ${t.title}`,
+        laterTitle: `할 일 마감: ${t.title}`,
+        body: `${t.dueTime.slice(0, 5)} 마감`,
+        target: { tab: 'todo', id: t.id },
+      })
+    }
+  }
+
   return out.sort((a, b) => a.at - b.at)
 }

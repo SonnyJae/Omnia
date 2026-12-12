@@ -8,6 +8,7 @@ import com.omnia.note.Note;
 import com.omnia.schedule.Schedule;
 import com.omnia.todo.Priority;
 import com.omnia.todo.Todo;
+import com.omnia.todo.TodoStatus;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 
@@ -70,6 +71,10 @@ public final class SyncDto {
             Instant completedAt,
             Double sortOrder,
             List<String> tags,
+            LocalTime dueTime,
+            TodoStatus status,
+            String result,
+            List<ChecklistItem> checklist,
             Boolean deleted,
             Instant createdAt,
             @NotNull Instant editedAt,
@@ -78,6 +83,7 @@ public final class SyncDto {
         public static TodoItem from(Todo t) {
             return new TodoItem(t.getId(), t.getTitle(), t.isDone(), t.getDueDate(), t.getPriority(), t.getMemo(),
                     t.getRecurrence(), t.getCompletedAt(), t.getSortOrder(), t.getTags(),
+                    t.getDueTime(), t.getStatus(), t.getResult(), t.getChecklist(),
                     t.isDeleted(), t.getCreatedAt(), t.getEditedAt(), t.getUpdatedAt());
         }
     }

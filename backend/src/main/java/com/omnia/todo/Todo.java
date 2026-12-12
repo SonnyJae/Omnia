@@ -1,5 +1,8 @@
 package com.omnia.todo;
 
+import com.omnia.assignment.Assignment;
+import com.omnia.assignment.ChecklistConverter;
+import com.omnia.assignment.ChecklistItem;
 import com.omnia.common.BaseEntity;
 import com.omnia.common.Recurrence;
 import com.omnia.common.RecurrenceConverter;
@@ -14,6 +17,7 @@ import jakarta.persistence.Table;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -54,6 +58,23 @@ public class Todo extends BaseEntity {
     @Column(columnDefinition = "TEXT")
     private Recurrence recurrence;
 
+    /** 마감 시각 (선택, 마감일이 있을 때만) */
+    private LocalTime dueTime;
+
+    /** 진행 상태 (완료는 done). null = 대기 */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private TodoStatus status;
+
+    /** 처리 결과 (마크다운) */
+    @Column(columnDefinition = "TEXT")
+    private String result;
+
+    /** 하위 체크리스트 */
+    @Convert(converter = ChecklistConverter.class)
+    @Column(columnDefinition = "TEXT")
+    private List<ChecklistItem> checklist = List.of();
+
     protected Todo() {
     }
 
@@ -81,6 +102,14 @@ public class Todo extends BaseEntity {
         this.memo = memo;
     }
 
+    /** 자세히 항목: 마감 시각·상태·결과·체크리스트 */
+    public void applyDetails(LocalTime dueTime, TodoStatus status, String result, List<ChecklistItem> checklist) {
+        this.dueTime = dueDate != null ? dueTime : null;
+        this.status = status == TodoStatus.TODO ? null : status;
+        this.result = result;
+        this.checklist = Assignment.normalize(checklist);
+    }
+
     public void toggleDone() {
         this.done = !this.done;
     }
@@ -94,6 +123,10 @@ public class Todo extends BaseEntity {
     public Instant getCompletedAt() { return completedAt; }
     public Double getSortOrder() { return sortOrder; }
     public List<String> getTags() { return tags; }
+    public LocalTime getDueTime() { return dueTime; }
+    public TodoStatus getStatus() { return status; }
+    public String getResult() { return result; }
+    public List<ChecklistItem> getChecklist() { return checklist; }
 
     public void setTags(Collection<String> tags) {
         this.tags = Note.normalize(tags);

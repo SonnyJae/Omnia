@@ -1,5 +1,5 @@
 import type { CSSProperties, HTMLAttributes, Ref } from 'react'
-import type { Todo } from '../api/todo'
+import { TODO_STATUS_LABEL, type Todo } from '../api/todo'
 import { countTasks } from '../lib/markdownTasks'
 import { describeRule, normalizeRule } from '../lib/recurrence'
 import ItemActions from './ItemActions'
@@ -26,17 +26,19 @@ interface Props {
 
 const priorityLabel = { HIGH: '높음', MEDIUM: '보통', LOW: '낮음' } as const
 
-function dueLabel(dueDate: string | null, done: boolean) {
+function dueLabel(dueDate: string | null, done: boolean, dueTime?: string | null) {
   if (!dueDate) return null
   const now = new Date()
   const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10)
   const overdue = !done && dueDate < today
-  return <span className={`badge ${overdue ? 'overdue' : ''}`}>{dueDate === today ? '오늘' : dueDate}</span>
+  return <span className={`badge ${overdue ? 'overdue' : ''}`}>{dueDate === today ? '오늘' : dueDate}{dueTime ? ` ${dueTime.slice(0, 5)}` : ''}</span>
 }
 
 /** 할 일 목록 한 줄 — 제목을 누르면 상세 창 */
 export default function TodoItem({ todo, onToggle, onOpen, onEdit, onDelete, onTag, drag }: Props) {
   const tasks = countTasks(todo.memo)
+  const list = todo.checklist ?? []
+  const listDone = list.filter((c) => c.done).length
   return (
     <li
       className={`todo-item ${todo.done ? 'done' : ''} ${drag?.dragging ? 'dragging' : ''}`}
@@ -57,9 +59,13 @@ export default function TodoItem({ todo, onToggle, onOpen, onEdit, onDelete, onT
         {todo.recurrence && todo.dueDate && (
           <span className="repeat-mark" title={describeRule(normalizeRule(todo.recurrence)!, todo.dueDate)}>🔁</span>
         )}
-        {tasks.total > 0 && <span className="badge progress">☑ {tasks.done}/{tasks.total}</span>}
+        {!todo.done && todo.status && todo.status !== 'TODO' && (
+          <span className={`badge status-badge st-${todo.status.toLowerCase()}`}>{TODO_STATUS_LABEL[todo.status]}</span>
+        )}
+        {list.length > 0 && <span className="badge progress" title="체크리스트">☑ {listDone}/{list.length}</span>}
+        {tasks.total > 0 && <span className="badge progress" title="메모 체크">☑ {tasks.done}/{tasks.total}</span>}
         <TagList tags={todo.tags} onTag={onTag} />
-        {dueLabel(todo.dueDate, todo.done)}
+        {dueLabel(todo.dueDate, todo.done, todo.dueTime)}
         <ItemActions onEdit={onEdit} onDelete={onDelete} />
       </div>
     </li>

@@ -95,7 +95,7 @@ public class Assignment extends BaseEntity {
     }
 
     /** 줄바꿈 제거·앞뒤 공백 제거·빈 항목 제거·개수/길이 제한 */
-    static List<ChecklistItem> normalize(List<ChecklistItem> items) {
+    public static List<ChecklistItem> normalize(List<ChecklistItem> items) {
         if (items == null) {
             return List.of();
         }

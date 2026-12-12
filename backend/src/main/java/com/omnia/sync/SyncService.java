@@ -68,6 +68,10 @@ public class SyncService {
                     t.setCompletedAt(in.completedAt());
                     t.setSortOrder(in.sortOrder());
                     t.setTags(in.tags());
+                    // 자세히 항목이 없는 요청 = 이 기능 이전 앱 → 서버에 있는 값을 지우지 않고 둔다
+                    if (in.checklist() != null) {
+                        t.applyDetails(in.dueTime(), in.status(), in.result(), in.checklist());
+                    }
                     return true;
                 });
 

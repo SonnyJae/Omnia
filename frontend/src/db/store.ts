@@ -3,7 +3,7 @@ import type { Assignment, AssignmentInput, AssignmentStatus } from '../api/assig
 import type { Note, NoteInput } from '../api/note'
 import { KINDS, type Kind, type SyncItems, type SyncResponse } from '../api/sync'
 import type { Schedule, ScheduleInput, ScheduleOccurrence } from '../api/schedule'
-import type { Todo, TodoInput } from '../api/todo'
+import type { Todo, TodoInput, TodoStatus } from '../api/todo'
 import { addDays, datePart, localDate, today as todayStr, weekStart } from '../lib/date'
 import { daysBetween, keepPattern, nextDue, normalizeRule, occurrencesBetween, upcomingDay } from '../lib/recurrence'
 import { clearTasks, toggleTask } from '../lib/markdownTasks'
@@ -125,7 +125,7 @@ async function undoable<K extends Kind>(kind: K, id: string, message: string, ch
  */
 export async function listTodos(): Promise<Todo[]> {
   const order = (t: Todo) => t.sortOrder ?? null
-  return (await alive('todos')).map((t) => ({ ...t, tags: t.tags ?? [] })).sort((a, b) =>
+  return (await alive('todos')).map((t) => ({ ...t, tags: t.tags ?? [], checklist: t.checklist ?? [], dueTime: t.dueTime ?? null, status: t.status ?? null, result: t.result ?? null })).sort((a, b) =>
     Number(a.done) - Number(b.done)
     || Number(order(a) !== null) - Number(order(b) !== null)
     || (order(a) ?? 0) - (order(b) ?? 0)
@@ -182,8 +182,15 @@ export async function moveOverdueTodosToToday() {
 }
 
 /** 반복은 마감일이 있어야 의미가 있다 */
-const todoFields = (input: TodoInput): TodoInput =>
-  ({ ...input, recurrence: input.dueDate ? normalizeRule(input.recurrence) : null })
+const todoFields = (input: TodoInput): TodoInput => ({
+  ...input,
+  recurrence: input.dueDate ? normalizeRule(input.recurrence) : null,
+  // 마감 시각은 마감일이 있을 때만, 상태 '대기'는 null 로
+  dueTime: input.dueDate ? input.dueTime?.slice(0, 5) || null : null,
+  status: input.status && input.status !== 'TODO' ? input.status : null,
+  result: input.result?.trim() || null,
+  checklist: (input.checklist ?? []).map((c) => ({ ...c, text: c.text.trim() })).filter((c) => c.text),
+})
 
 export const createTodo = (input: TodoInput) => add('todos', { ...todoFields(input), done: false })
 
@@ -209,6 +216,8 @@ export async function toggleTodo(id: string) {
     if (next) {
       spawned = await create('todos', {
         title: cur.title, priority: cur.priority, memo: cur.memo && clearTasks(cur.memo), done: false, sortOrder: cur.sortOrder ?? null, tags: cur.tags ?? [],
+        // 다음 회차: 체크리스트는 체크를 풀고, 상태·결과는 새로
+        dueTime: cur.dueTime ?? null, status: null, result: null, checklist: (cur.checklist ?? []).map((c) => ({ ...c, done: false })),
         dueDate: next, recurrence: { ...rule, anchor: rule.anchor ?? cur.dueDate },
       })
     }
@@ -222,6 +231,18 @@ export async function toggleTodo(id: string) {
   await undoable('todos', id, cur.done ? '완료를 취소했어요' : '완료했어요', { done: !cur.done, completedAt: cur.done ? null : now() }, cur.done)
 }
 export const deleteTodo = (id: string) => remove('todos', id)
+
+/** 할 일 진행 상태만 바꾸기 (상세 창) */
+export const setTodoStatus = (id: string, status: TodoStatus) =>
+  undoable('todos', id, '할 일 상태를 바꿨어요', { status: status === 'TODO' ? null : status }, true)
+
+/** 할 일 체크리스트 한 줄 완료 토글 */
+export async function toggleTodoChecklistItem(id: string, index: number) {
+  const cur = await getOne<Todo>('todos', id)
+  const list = cur?.checklist ?? []
+  if (!list[index]) return
+  await undoable('todos', id, '체크를 바꿨어요', { checklist: list.map((c, i) => (i === index ? { ...c, done: !c.done } : c)) }, true)
+}
 
 // ─── 일정 ──────────────────────────────────────────────────
 
@@ -667,7 +688,7 @@ export async function searchAll(query: string): Promise<SearchResult> {
     listTodos(), listAssignments(), alive('schedules'), listNotes(),
   ])
   return {
-    todos: todos.filter((t) => hit(t.title, t.memo, ...(t.tags ?? []))).slice(0, SEARCH_LIMIT),
+    todos: todos.filter((t) => hit(t.title, t.memo, t.result, ...(t.checklist ?? []).map((c) => c.text), ...(t.tags ?? []))).slice(0, SEARCH_LIMIT),
     assignments: assignments
       .filter((a) => hit(a.title, a.requester, a.instructions, a.result, ...a.checklist.map((c) => c.text), ...(a.tags ?? [])))
       .slice(0, SEARCH_LIMIT),

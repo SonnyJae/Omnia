@@ -822,3 +822,7 @@ mark { background: color-mix(in srgb, var(--medium) 45%, transparent); color: in
   .field-label.wide { width: auto; }
 }
 .note-foot button { white-space: nowrap; }
+
+/* 할 일 상태 뱃지 (진행중·보류) · 자세히 입력 영역 */
+.badge.status-badge { color: var(--st-color); border-color: var(--st-color); }
+.todo-detail-fields { display: flex; flex-direction: column; gap: 8px; border-top: 1px dashed var(--border); padding-top: 8px; }

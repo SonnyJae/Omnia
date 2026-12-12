@@ -147,7 +147,7 @@ export default function NotifySettingsCard({ run }: Props) {
         <Row
           checked={s.assignmentDue.enabled}
           onCheck={(v) => update((c) => ({ ...c, assignmentDue: { ...c.assignmentDue, enabled: v } }))}
-          label="업무 마감 시각 전"
+          label="업무·할 일 마감 시각 전"
           hint="마감 시각을 적어 둔 업무만 해당돼요."
         >
           <MinutesInput

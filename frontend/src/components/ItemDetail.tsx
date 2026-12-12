@@ -1,13 +1,13 @@
 // 할 일 · 업무 상세 창 (보기 ↔ 수정). 메모 상세와 같은 방식: 목록에서 누르면 보기, [수정] 으로 수정.
 import { useCallback, useState, type ReactNode } from 'react'
 import { STATUS_LABEL, type Assignment } from '../api/assignment'
-import type { Todo } from '../api/todo'
+import { TODO_STATUS_LABEL, TODO_STATUS_ORDER, type Todo, type TodoStatus } from '../api/todo'
 import type { Note } from '../api/note'
 import type { ScheduleOccurrence } from '../api/schedule'
 import { useLiveQuery } from '../db/hooks'
 import {
   deleteAssignment, deleteSchedule, deleteScheduleOccurrence, deleteTodo, getScheduleOccurrence, moveTodoDue, setAssignmentStatus,
-  toggleChecklistItem, toggleMemoTask, toggleTodo, updateAssignment, updateSchedule, updateScheduleOccurrence, updateTodo,
+  setTodoStatus, toggleChecklistItem, toggleMemoTask, toggleTodo, toggleTodoChecklistItem, updateAssignment, updateSchedule, updateScheduleOccurrence, updateTodo,
 } from '../db/store'
 import { addDays, datePart, formatDayTitle, timePart, today, weekStart } from '../lib/date'
 import { dueLabel, isOverdue } from '../lib/due'
@@ -76,6 +76,8 @@ export function TodoDetail({ todo, mode, setMode, onClose, run, allTags, onTag }
   onTag: (tag: string) => void
 }) {
   const rule = normalizeRule(todo.recurrence)
+  const list = todo.checklist ?? []
+  const listDone = list.filter((c) => c.done).length
   return (
     <Modal label={todo.title} onClose={mode === 'edit' ? () => setMode('view') : onClose}>
       {mode === 'edit' ? (
@@ -84,6 +86,7 @@ export function TodoDetail({ todo, mode, setMode, onClose, run, allTags, onTag }
             initial={{
               title: todo.title, dueDate: todo.dueDate, priority: todo.priority, memo: todo.memo,
               recurrence: rule, tags: todo.tags ?? [],
+              dueTime: todo.dueTime ?? null, status: todo.status ?? null, result: todo.result ?? null, checklist: todo.checklist ?? [],
             }}
             allTags={allTags}
             submitLabel="저장"
@@ -103,9 +106,21 @@ export function TodoDetail({ todo, mode, setMode, onClose, run, allTags, onTag }
           <div className="detail-rows">
             <Row label="마감일">
               {todo.dueDate
-                ? <span className={isOverdue(todo.dueDate, todo.done) ? 'overdue-text' : ''}>{todo.dueDate} ({dueLabel(todo.dueDate)})</span>
+                ? <span className={isOverdue(todo.dueDate, todo.done) ? 'overdue-text' : ''}>{todo.dueDate}{todo.dueTime ? ` ${todo.dueTime.slice(0, 5)}` : ''} ({dueLabel(todo.dueDate, todo.dueTime)})</span>
                 : '없음'}
             </Row>
+            {!todo.done && (
+              <Row label="상태">
+                <select
+                  className={`status-select st-${(todo.status ?? 'TODO').toLowerCase()}`}
+                  value={todo.status ?? 'TODO'}
+                  onChange={(e) => run(() => setTodoStatus(todo.id, e.target.value as TodoStatus))}
+                  aria-label="상태 변경"
+                >
+                  {TODO_STATUS_ORDER.map((st) => <option key={st} value={st}>{TODO_STATUS_LABEL[st]}</option>)}
+                </select>
+              </Row>
+            )}
             {!todo.done && <Row label="미루기"><Postpone due={todo.dueDate} onMove={(date) => run(() => moveTodoDue(todo.id, date))} /></Row>}
             <Row label="우선순위"><span className={`priority p-${todo.priority.toLowerCase()}`} /> {PRIORITY[todo.priority]}</Row>
             {rule && todo.dueDate && <Row label="반복">🔁 {describeRule(rule, todo.dueDate)}</Row>}
@@ -120,6 +135,27 @@ export function TodoDetail({ todo, mode, setMode, onClose, run, allTags, onTag }
           {todo.memo
             ? <Markdown text={todo.memo} className="note-detail-body detail-memo" onToggleTask={(i) => void toggleMemoTask('todos', todo.id, 'memo', i)} />
             : <p className="muted small-text">메모 없음</p>}
+          {list.length > 0 && (
+            <>
+              <div className="memo-heading">체크리스트 ({listDone}/{list.length})</div>
+              <ul className="checklist detail-checklist">
+                {list.map((c, i) => (
+                  <li key={i} className={c.done ? 'done' : ''}>
+                    <label>
+                      <input type="checkbox" checked={c.done} onChange={() => run(() => toggleTodoChecklistItem(todo.id, i))} />
+                      {c.text}
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {todo.result && (
+            <>
+              <div className="memo-heading">처리 결과</div>
+              <Markdown text={todo.result} className="note-detail-body" onToggleTask={(i) => void toggleMemoTask('todos', todo.id, 'result', i)} />
+            </>
+          )}
           <div className="muted small-text">만든 날 {when(todo.createdAt)} · 수정 {when(todo.editedAt)}</div>
           <div className="form-row note-detail-foot">
             <button className="ghost small danger" onClick={() => { onClose(); void run(() => deleteTodo(todo.id)) }}>삭제</button>

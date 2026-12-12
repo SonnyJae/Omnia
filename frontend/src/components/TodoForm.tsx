@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import type { Priority, TodoInput } from '../api/todo'
+import { TODO_STATUS_LABEL, TODO_STATUS_ORDER, type Priority, type TodoInput, type TodoStatus } from '../api/todo'
 import { today } from '../lib/date'
 import { draftTags, readDraft, saveDraft } from '../lib/draft'
 import { useUnsaved } from '../lib/modalGuard'
 import { useSubmitOnce } from '../lib/useSubmitOnce'
 import { useToday } from '../lib/useToday'
+import ChecklistEditor from './ChecklistEditor'
 import DateInput from './DateInput'
 import MemoEditor from './MemoEditor'
 import RecurrenceEditor from './RecurrenceEditor'
@@ -23,10 +24,17 @@ interface Props {
 }
 
 /** 새 할 일: 마감일은 오늘로 미리 채움 (✕ 로 비우면 마감일 없음) */
-const emptyTodo = (tags: string[] = []): TodoInput => ({ title: '', dueDate: today(), priority: 'MEDIUM', memo: null, recurrence: null, tags })
+const emptyTodo = (tags: string[] = []): TodoInput => ({
+  title: '', dueDate: today(), priority: 'MEDIUM', memo: null, recurrence: null, tags,
+  dueTime: null, status: null, result: null, checklist: [],
+})
 
 const DRAFT = 'todo'
-const hasText = (f: TodoInput) => Boolean(f.title.trim() || f.memo?.trim())
+const hasText = (f: TodoInput) => Boolean(f.title.trim() || f.memo?.trim() || f.result?.trim() || f.checklist?.length)
+
+/** 자세히 항목(마감 시각·상태·체크리스트·결과)이 하나라도 있으면 펼쳐서 시작 */
+const hasDetails = (f: TodoInput) =>
+  Boolean(f.dueTime || (f.status && f.status !== 'TODO') || f.result?.trim() || f.checklist?.length)
 
 /** 쓰다 만 할 일이 있으면 이어서 (어제 쓰던 것의 '오늘'은 오늘로) */
 function startForm(defaultTags: string[]): TodoInput {
@@ -41,6 +49,8 @@ export default function TodoForm({ initial, submitLabel = '추가', onSubmit, on
   const [showMemo, setShowMemo] = useState(Boolean(form.memo))
   const [showRepeat, setShowRepeat] = useState(Boolean(form.recurrence))
   const [showTags, setShowTags] = useState(Boolean(initial?.tags?.length))
+  const [showDetail, setShowDetail] = useState(hasDetails(form))
+  const checklist = form.checklist ?? []
   const { compact, formProps } = useCompactForm(!onCancel, () => !hasText(form))
   const submitOnce = useSubmitOnce()
   useUnsaved(Boolean(onCancel) && JSON.stringify(form) !== JSON.stringify(start))
@@ -69,6 +79,7 @@ export default function TodoForm({ initial, submitLabel = '추가', onSubmit, on
       setShowMemo(false)
       setShowRepeat(false)
       setShowTags(false)
+      setShowDetail(false)
     })
   }
 
@@ -105,6 +116,9 @@ export default function TodoForm({ initial, submitLabel = '추가', onSubmit, on
         <button type="button" className="ghost" onClick={() => setShowMemo((v) => !v)}>
           {showMemo ? '메모 닫기' : '메모'}
         </button>
+        <button type="button" className={`ghost ${hasDetails(form) ? 'on' : ''}`} onClick={() => setShowDetail((v) => !v)}>
+          {showDetail ? '자세히 닫기' : `자세히${checklist.length ? ` (${checklist.length})` : ''}`}
+        </button>
         <span className="spacer" />
         {onCancel && (
           <button type="button" className="ghost" onClick={onCancel}>
@@ -124,6 +138,39 @@ export default function TodoForm({ initial, submitLabel = '추가', onSubmit, on
         />
       )}
       {showTags && <TagInput tags={form.tags ?? []} allTags={allTags} onChange={(tags) => setForm({ ...form, tags })} />}
+      {showDetail && (
+        <div className="todo-detail-fields">
+          <div className="form-row">
+            <span className="field-label wide">상태</span>
+            <select
+              value={form.status ?? 'TODO'}
+              onChange={(e) => setForm({ ...form, status: e.target.value as TodoStatus })}
+              aria-label="상태"
+            >
+              {TODO_STATUS_ORDER.map((st) => <option key={st} value={st}>{TODO_STATUS_LABEL[st]}</option>)}
+            </select>
+            <span className="field-label wide">마감 시각</span>
+            {form.dueDate ? (
+              <input
+                type="time"
+                value={form.dueTime?.slice(0, 5) ?? ''}
+                onChange={(e) => setForm({ ...form, dueTime: e.target.value || null })}
+                aria-label="마감 시각 (선택)"
+              />
+            ) : (
+              <span className="muted small-text">마감일을 정하면 시각도 넣을 수 있어요</span>
+            )}
+          </div>
+          <ChecklistEditor items={checklist} onChange={(checklist) => setForm({ ...form, checklist })} />
+          <MemoEditor
+            checklist={false}
+            placeholder="처리 결과 (어떻게 했는지)"
+            rows={3}
+            value={form.result ?? ''}
+            onChange={(result) => setForm({ ...form, result })}
+          />
+        </div>
+      )}
       {showMemo && (
         <MemoEditor
           placeholder="메모 (선택)"
